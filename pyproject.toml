@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ptexaminer"
+version = "0.1.0"
+description = "Analisi, verifica e correzione automatica di progetti Cisco Packet Tracer (.pkt/.pka)"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+ptexaminer = "ptexaminer.cli:main"
+ptexaminer-gui = "ptexaminer.gui:run"
+
+[tool.setuptools]
+packages = ["ptexaminer"]
