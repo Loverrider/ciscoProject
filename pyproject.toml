@@ -15,3 +15,6 @@ ptexaminer-gui = "ptexaminer.gui:run"
 
 [tool.setuptools]
 packages = ["ptexaminer"]
+
+[tool.setuptools.package-data]
+ptexaminer = ["*.html"]

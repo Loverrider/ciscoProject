@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+:root{
+  color-scheme:light;
+  --page:#f4f4f1;--surface:#ffffff;--surface-2:#f6f6f3;--surface-3:#ecebe6;
+  --ink:#141413;--ink-2:#55544f;--muted:#8b8a84;--line:#e6e5df;--line-2:#d6d5cd;
+  --shadow:0 1px 2px rgba(20,20,19,.05),0 4px 14px rgba(20,20,19,.05);
+  --good:#0ca30c;--good-bg:#e5f5e5;--good-ink:#0a6b0a;
+  --warn:#fab219;--warn-bg:#fff4dc;--warn-ink:#8a5a00;
+  --serious:#ec835a;--serious-bg:#fdeee7;--serious-ink:#a3431c;
+  --crit:#d03b3b;--crit-bg:#fbe9e9;--crit-ink:#a52626;
+  --tip:#8b8a84;--tip-bg:#f0efea;
+  --accent:#2a78d6;--accent-bg:#e8f1fc;--accent-ink:#1b5aa8;
+  --dev:#2d2d2b;--dev-fg:#ffffff;
+  --v1:#2a78d6;--v2:#1baf7a;--v3:#e87ba4;--v4:#6250d6;--v5:#eda100;--v6:#008300;--v7:#eb6834;--v8:#8b8a84;
+  --code:#f7f6f2;--r:12px;
+}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){
+  color-scheme:dark;--page:#0e0e0d;--surface:#1a1a19;--surface-2:#21211f;--surface-3:#2a2a27;
+  --ink:#f0efec;--ink-2:#c3c2b7;--muted:#8b8a84;--line:#2c2c2a;--line-2:#3a3a37;--shadow:none;
+  --good-bg:rgba(12,163,12,.16);--good-ink:#4cc94c;--warn-bg:rgba(250,178,25,.15);--warn-ink:#fac552;
+  --serious-bg:rgba(236,131,90,.16);--serious-ink:#f09a77;--crit-bg:rgba(208,59,59,.18);--crit-ink:#ec7b7b;
+  --tip-bg:#262624;--accent:#3987e5;--accent-bg:rgba(57,135,229,.16);--accent-ink:#7db0f0;
+  --dev:#e9e8e3;--dev-fg:#1a1a19;--v1:#3987e5;--v2:#199e70;--v3:#d55181;--v4:#9085e9;--v5:#c98500;--v6:#2a9a2a;--v7:#d95926;--code:#141413;}}
+:root[data-theme="dark"]{
+  color-scheme:dark;--page:#0e0e0d;--surface:#1a1a19;--surface-2:#21211f;--surface-3:#2a2a27;
+  --ink:#f0efec;--ink-2:#c3c2b7;--muted:#8b8a84;--line:#2c2c2a;--line-2:#3a3a37;--shadow:none;
+  --good-bg:rgba(12,163,12,.16);--good-ink:#4cc94c;--warn-bg:rgba(250,178,25,.15);--warn-ink:#fac552;
+  --serious-bg:rgba(236,131,90,.16);--serious-ink:#f09a77;--crit-bg:rgba(208,59,59,.18);--crit-ink:#ec7b7b;
+  --tip-bg:#262624;--accent:#3987e5;--accent-bg:rgba(57,135,229,.16);--accent-ink:#7db0f0;
+  --dev:#e9e8e3;--dev-fg:#1a1a19;--v1:#3987e5;--v2:#199e70;--v3:#d55181;--v4:#9085e9;--v5:#c98500;--v6:#2a9a2a;--v7:#d95926;--code:#141413;}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--page);color:var(--ink);font:14px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent-ink);text-decoration:none}a:hover{text-decoration:underline}
+button{font:inherit;color:inherit;cursor:pointer}
+code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.app{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+/* ---------- sidebar */
+.side{position:sticky;top:0;height:100vh;overflow:auto;background:var(--surface);border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:14px}
+.brand{display:flex;gap:10px;align-items:center}
+.brand .logo{width:34px;height:34px;border-radius:9px;background:var(--ink);color:var(--surface);display:grid;place-items:center}
+.brand b{display:block;font-size:14px;line-height:1.2}.brand span{font-size:11.5px;color:var(--muted)}
+.file{background:var(--surface-2);border-radius:10px;padding:10px 12px;font-size:12px;color:var(--ink-2)}
+.file b{color:var(--ink);display:block;font-size:13px;word-break:break-all}
+.search{position:relative}
+.search input{width:100%;padding:8px 10px 8px 32px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);font:inherit}
+.search input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+.search svg{position:absolute;left:10px;top:10px;color:var(--muted)}
+.search kbd{position:absolute;right:8px;top:7px;font-size:11px;color:var(--muted);border:1px solid var(--line-2);border-radius:4px;padding:0 5px}
+.results{position:absolute;left:0;right:0;top:40px;background:var(--surface);border:1px solid var(--line-2);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.15);z-index:30;max-height:60vh;overflow:auto;display:none}
+.results.on{display:block}
+.results a{display:block;padding:7px 10px;color:var(--ink);border-bottom:1px solid var(--line)}
+.results a:hover,.results a.hl{background:var(--accent-bg);text-decoration:none}
+.results small{display:block;color:var(--muted);font-size:11.5px}
+.results .t{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-right:6px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav h6{margin:10px 8px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.nav a{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:8px;color:var(--ink-2);font-weight:500}
+.nav a:hover{background:var(--surface-2);text-decoration:none}
+.nav a.on{background:var(--accent-bg);color:var(--accent-ink)}
+.nav a .g{margin-left:auto;font-variant-numeric:tabular-nums;font-size:12px;font-weight:650;color:var(--ink)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.dot.ok{background:var(--good)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--crit)}
+.side .foot{margin-top:auto;display:flex;gap:6px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-2);background:var(--surface);border-radius:8px;padding:6px 11px;font-size:13px;color:var(--ink)}
+.btn:hover{background:var(--surface-2)}
+.btn.sm{padding:3px 8px;font-size:12px}
+.btn.primary{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+/* ---------- main */
+main{padding:28px 32px 60px;max-width:1240px;width:100%}
+.crumb{font-size:12.5px;color:var(--muted);margin-bottom:6px}
+.crumb a{color:var(--muted)}
+h1{font-size:26px;line-height:1.2;margin:0 0 4px;letter-spacing:-.01em}
+h2{font-size:16px;margin:0 0 4px}
+.lead{color:var(--ink-2);font-size:15px;margin:0}
+.hint{color:var(--muted);font-size:12.5px;margin:0 0 12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;box-shadow:var(--shadow)}
+.stack{display:flex;flex-direction:column;gap:16px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.g2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+.g3{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.gk{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.muted{color:var(--muted)}.ink2{color:var(--ink-2)}
+.hero{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+.hero .txt{flex:1;min-width:260px}
+.verdict{font-size:17px;line-height:1.45;margin:6px 0 10px;font-weight:500}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow)}
+.kpi .l{font-size:12.5px;color:var(--ink-2)}.kpi .v{font-size:28px;font-weight:700;line-height:1.15;letter-spacing:-.01em}.kpi .s{font-size:12px;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:2px 9px;border-radius:999px;background:var(--surface-3);color:var(--ink-2);white-space:nowrap;border:0}
+.chip.term{cursor:help;border-bottom:1px dashed var(--line-2)}
+button.chip{cursor:pointer}button.chip.on{background:var(--ink);color:var(--surface)}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:2px 9px 2px 7px;border-radius:999px;white-space:nowrap}
+.badge svg{flex:none}
+.b-critico,.b-bad,.b-fail{background:var(--crit-bg);color:var(--crit-ink)}
+.b-errore{background:var(--serious-bg);color:var(--serious-ink)}
+.b-avviso,.b-warn,.b-leak{background:var(--warn-bg);color:var(--warn-ink)}
+.b-info,.b-tip,.b-na,.b-isolato{background:var(--tip-bg);color:var(--ink-2)}
+.b-ok{background:var(--good-bg);color:var(--good-ink)}
+/* grade ring */
+.ring{position:relative;flex:none}
+.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.ring .c b{font-size:var(--fs);font-weight:750;letter-spacing:-.02em}.ring .c span{font-size:11px;color:var(--muted);margin-top:3px}
+/* tabs */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:20px 0 18px;overflow-x:auto;scrollbar-width:none}
+.tabs button{border:0;background:none;padding:9px 12px;color:var(--ink-2);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.tabs button:hover{color:var(--ink)}
+.tabs button.on{color:var(--ink);border-color:var(--ink);font-weight:650}
+.tabs .n{font-size:11px;background:var(--surface-3);border-radius:999px;padding:0 7px;color:var(--ink-2)}
+.tabs .n.bad{background:var(--crit-bg);color:var(--crit-ink)}
+/* area scorecard */
+.areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px}
+.area{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid transparent;text-align:left}
+button.area:hover{border-color:var(--line-2)}
+.area .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;flex:none}
+.area b{display:block;font-size:13px;font-weight:600}.area small{color:var(--muted);font-size:11.5px}
+.area.na{opacity:.55}
+/* tables */
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.tw{overflow-x:auto}
+/* findings */
+.fl{display:flex;flex-direction:column;gap:10px}
+.f{border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+.f>summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;gap:10px;align-items:flex-start}
+.f>summary::-webkit-details-marker{display:none}
+.f>summary .tt{flex:1;min-width:0}
+.f>summary .tt b{display:block;font-weight:600;line-height:1.4}
+.f>summary .tt small{color:var(--muted);font-size:12px}
+.f>summary .chev{color:var(--muted);transition:transform .15s;margin-top:3px}
+.f[open]>summary .chev{transform:rotate(90deg)}
+.f .bd{padding:0 14px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.f.sev-critico{border-left:4px solid var(--crit)}.f.sev-errore{border-left:4px solid var(--serious)}.f.sev-avviso{border-left:4px solid var(--warn)}.f.sev-info{border-left:4px solid var(--line-2)}
+.why{background:var(--accent-bg);color:var(--ink);border-radius:8px;padding:9px 12px;font-size:13px}
+.why b{color:var(--accent-ink)}
+.lbl{font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;margin:0;font-size:12.5px;line-height:1.5}
+.cmd .pw{position:relative}.cmd .btn{position:absolute;right:8px;top:8px}.cmd pre{padding-right:76px}
+.cmd .dv{font-size:12px;font-weight:600;color:var(--ink-2);margin:0 0 4px}
+.group-h{display:flex;align-items:center;gap:8px;margin:8px 0 2px;font-weight:650;font-size:13px}
+/* matrix */
+.mx{border-collapse:separate;border-spacing:3px;width:auto}
+.mx th,.mx td{padding:0;border:0;text-transform:none;letter-spacing:0}
+.mx th{font-size:11.5px;font-weight:500;color:var(--ink-2);white-space:nowrap;padding:0 6px}
+.mx th.c{height:96px;vertical-align:bottom;padding:0 0 4px}
+.mx th.c span{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block}
+.mx .cell{width:32px;height:30px;border-radius:7px;display:grid;place-items:center;cursor:pointer;border:2px solid transparent;font-size:14px;font-weight:700}
+.mx .cell:hover{transform:scale(1.08)}
+.mx .cell.sel{border-color:var(--ink);box-shadow:0 0 0 2px var(--surface) inset}
+.v-ok{background:var(--good);color:#fff}.v-fail{background:var(--crit);color:#fff}.v-leak{background:var(--warn);color:#141413}
+.v-isolato{background:var(--surface-3);color:var(--ink-2)}.v-info{background:var(--surface-2);color:var(--muted);border:1px dashed var(--line-2)!important}.v-self{background:repeating-linear-gradient(45deg,var(--surface-2) 0 4px,transparent 4px 8px);cursor:default}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-2)}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.legend .sw{width:16px;height:16px;border-radius:4px;display:inline-grid;place-items:center;font-size:10px;font-weight:700}
+/* inspector */
+.path{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0}
+.path .n{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--surface-2);font-size:12.5px;font-weight:600}
+.path .n.x{background:var(--crit-bg);color:var(--crit-ink)}.path .n.ok{background:var(--good-bg);color:var(--good-ink)}
+.path .n.sw{font-weight:500;color:var(--ink-2);background:transparent;border:1px dashed var(--line-2)}
+.path .ar{color:var(--muted)}
+.steps{display:flex;flex-direction:column;gap:0;position:relative;margin-left:10px}
+.step{position:relative;padding:0 0 14px 22px;border-left:2px solid var(--line)}
+.step:last-child{border-left-color:transparent}
+.step:before{content:"";position:absolute;left:-7px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--line-2)}
+.step.drop:before{border-color:var(--crit);background:var(--crit)}.step.deliver:before{border-color:var(--good);background:var(--good)}
+.step b{font-size:13.5px}.step .meta{font-size:12px;color:var(--muted)}
+.step .d{font-size:13px;color:var(--ink-2)}
+.step .l2{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.step .l2 span{font-size:11.5px;background:var(--surface-2);border-radius:5px;padding:1px 7px;color:var(--ink-2)}
+.empty{color:var(--muted);font-style:italic;padding:8px 0}
+.callout{border-radius:10px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start}
+.callout.bad{background:var(--crit-bg)}.callout.good{background:var(--good-bg)}.callout.info{background:var(--surface-2)}
+/* topology */
+.topo{width:100%;max-width:100%;display:block}
+.topo text{font-size:13px;fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:3.5px;stroke-linejoin:round}
+.topo .pl{font-size:11px;fill:var(--muted)}
+.topo .ipl{font-size:11.5px;fill:var(--ink-2)}
+.topo g.dev{cursor:pointer}
+.topo g.dev:hover use{opacity:.85}
+.topo .hal{fill:none;stroke-width:3}
+.tcard{padding:0;overflow:hidden}
+.tcard .hd{display:flex;align-items:center;gap:8px;padding:14px 18px 6px}
+.tcard .bd{padding:0 10px 4px}
+.tcard .ft{padding:8px 18px 14px;border-top:1px solid var(--line)}
+/* devices */
+.dcard{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface);cursor:pointer;display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%}
+.dcard:hover{border-color:var(--line-2);box-shadow:var(--shadow)}
+.dcard.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.dcard .ico{width:40px;height:40px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;flex:none;color:var(--ink)}
+.dcard b{display:block}.dcard small{color:var(--muted);display:block;font-size:12px}
+.stat{display:flex;gap:10px;margin-top:6px;font-size:12px;color:var(--ink-2);flex-wrap:wrap}
+.up{color:var(--good-ink);font-weight:600}.down{color:var(--crit-ink);font-weight:600}
+.subtabs{display:flex;gap:4px;background:var(--surface-2);padding:3px;border-radius:9px;width:max-content;max-width:100%;overflow-x:auto;margin-bottom:12px}
+.subtabs button{border:0;background:none;padding:5px 12px;border-radius:7px;font-size:13px;color:var(--ink-2);white-space:nowrap}
+.subtabs button.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow);font-weight:600}
+.cfg .k{color:var(--accent-ink);font-weight:600}.cfg .c{color:var(--muted)}
+.ex-card{display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:border-color .15s}
+.ex-card:hover{border-color:var(--line-2)}
+.ex-card .thumb{background:var(--surface-2);border-radius:9px;height:120px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ex-card .thumb svg{width:100%;height:100%}
+.heat td,.heat th{text-align:center}.heat td:first-child,.heat th:first-child{text-align:left}
+.heat .hc{display:inline-grid;place-items:center;width:28px;height:24px;border-radius:6px}
+.tip{position:relative}
+.tip:hover:after,.tip:focus:after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);width:max-content;max-width:300px;background:var(--ink);color:var(--surface);font-size:12px;font-weight:400;line-height:1.45;padding:8px 10px;border-radius:8px;z-index:40;white-space:normal;text-transform:none;letter-spacing:0}
+input[type=search].plain,select{font:inherit;padding:6px 9px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink)}
+details.raw>summary{cursor:pointer;color:var(--ink-2);font-size:13px;padding:4px 0}
+.mt{margin-top:14px}
+.flash{animation:flash 1.4s ease}
+@keyframes flash{0%,40%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:none}}
+@media (max-width:980px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:12px 16px;gap:10px}
+  .side .file,.side .foot .print{display:none}
+  .nav{flex-direction:row;overflow-x:auto;gap:4px;scrollbar-width:none}
+  .nav h6{display:none}.nav a{white-space:nowrap;padding:6px 10px;background:var(--surface-2)}
+  .side .foot{position:absolute;right:16px;top:14px;margin:0}
+  .side{position:relative}
+  main{padding:18px 16px 50px}
+  .g2{grid-template-columns:minmax(0,1fr)}
+  .hero{gap:14px}.hero .txt{min-width:0;flex-basis:100%}
+  h1{font-size:22px}
+}
+@media print{.side,.tabs,.btn,.search{display:none!important}.app{display:block}main{padding:0}.card,.f{break-inside:avoid;box-shadow:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-router" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="var(--dev)"/><g fill="none" stroke="var(--dev-fg)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15h8m-3-3 3 3-3 3"/><path d="M28 25h-8m3 3-3-3 3-3"/><path d="M15 12v0M25 28v0"/></g></symbol>
+    <symbol id="i-switch" viewBox="0 0 40 40"><rect x="2" y="9" width="36" height="22" rx="5" fill="var(--dev)"/><g fill="none" stroke="var(--dev-fg)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17h16m-3-3 3 3-3 3"/><path d="M29 24H13m3 3-3-3 3-3"/></g></symbol>
+    <symbol id="i-l3switch" viewBox="0 0 40 40"><rect x="2" y="9" width="36" height="22" rx="5" fill="var(--dev)"/><circle cx="20" cy="20" r="7" fill="none" stroke="var(--dev-fg)" stroke-width="2.2"/><path d="M17 20h6m-2-2 2 2-2 2" fill="none" stroke="var(--dev-fg)" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-host" viewBox="0 0 40 40"><rect x="5" y="7" width="30" height="20" rx="3" fill="var(--dev)"/><rect x="8.5" y="10.5" width="23" height="13" rx="1.5" fill="var(--dev-fg)" opacity=".9"/><path d="M15 33h10M20 27v6" stroke="var(--dev)" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-hub" viewBox="0 0 40 40"><rect x="4" y="12" width="32" height="16" rx="4" fill="var(--dev)"/><g fill="var(--dev-fg)"><circle cx="12" cy="20" r="2"/><circle cx="20" cy="20" r="2"/><circle cx="28" cy="20" r="2"/></g></symbol>
+    <symbol id="i-other" viewBox="0 0 40 40"><path d="M12 28a7 7 0 0 1-1-14 9 9 0 0 1 17-2 7 7 0 0 1 2 16z" fill="var(--dev)"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2.5l6 11H2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 7v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="12" r="1" fill="currentColor"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 16 16"><path d="M5.5 10.5a4.5 4.5 0 1 1 5 0V12h-5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 14h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-dash" viewBox="0 0 16 16"><path d="M4 8h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="logo"><svg width="20" height="20"><use href="#i-switch" style="--dev:var(--surface);--dev-fg:var(--ink)"/></svg></div><div><b>Packet Tracer Examiner</b><span>Report di correzione</span></div></div>
+    <div class="search"><svg width="14" height="14"><use href="#i-search"/></svg><input id="q" type="search" placeholder="Cerca dispositivo, IP, VLAN…" autocomplete="off"><kbd>/</kbd><div class="results" id="res"></div></div>
+    <div class="file" id="fileinfo"></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="foot"><button class="btn sm print" onclick="window.print()">Stampa</button><button class="btn sm" id="theme" title="Tema chiaro / scuro">◐ Tema</button></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<script type="application/json" id="data">{{DATA}}</script>
+<script>
+const D=JSON.parse(document.getElementById('data').textContent);
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ic=(id,s=14)=>`<svg width="${s}" height="${s}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+const SEV={critico:['Critico','x'],errore:['Errore','x'],avviso:['Avviso','warn'],info:['Suggerimento','bulb']};
+const ST={ok:['Corretto','check'],tip:['Corretto','check'],warn:['Da migliorare','warn'],bad:['Errori','x'],na:['Non presente','dash']};
+const VERD={ok:['check','Riuscito','come atteso'],fail:['x','Fallito','doveva riuscire'],isolato:['dash','Bloccato','isolamento atteso'],leak:['warn','Riuscito','doveva essere bloccato'],info:['dash','Fallito','nessun esito prescritto']};
+const KIND={router:'Router',switch:'Switch',l3switch:'Switch L3',host:'PC / host',hub:'Hub',wireless:'Wireless',cloud:'Cloud',other:'Altro',power:'Altro'};
+const icoKind=k=>['router','switch','l3switch','host','hub'].includes(k)?k:'other';
+const GLOSS={
+ 'VLAN':'Rete locale virtuale: divide uno switch in più domini di broadcast separati. Host in VLAN diverse non si vedono senza un router.',
+ 'Trunk 802.1Q':'Collegamento che trasporta più VLAN sullo stesso cavo aggiungendo ad ogni frame un tag con il numero della VLAN.',
+ 'Router-on-a-stick':'Routing tra VLAN con una sola interfaccia fisica del router divisa in subinterfacce, una per VLAN (encapsulation dot1Q).',
+ 'Routing tra reti':'Il router collega reti IP diverse: ogni interfaccia sta in una rete e gli host usano l\'IP del router come gateway.',
+ 'Rotte statiche':'Percorsi verso reti remote scritti a mano con "ip route".','OSPF':'Protocollo di routing dinamico link-state; i router devono essere nella stessa area.',
+ 'RIP':'Protocollo di routing dinamico distance-vector (massimo 15 salti).','EIGRP':'Protocollo di routing dinamico Cisco; i router devono avere lo stesso numero di AS.',
+ 'ACL':'Liste di controllo accessi: filtrano i pacchetti riga per riga, con un "deny" implicito finale.','NAT':'Traduzione degli indirizzi privati in pubblici sul router di confine.',
+ 'DHCP':'Assegnazione automatica di IP, maschera e gateway agli host.','SVI':'Interfaccia virtuale "interface Vlan X" di uno switch, con un indirizzo IP.',
+ 'LAN commutata':'Rete locale composta solo da switch e host.'};
+const term=t=>GLOSS[t]?`<span class="chip term tip" tabindex="0" data-tip="${esc(GLOSS[t])}">${esc(t)}</span>`:`<span class="chip">${esc(t)}</span>`;
+const sevBadge=s=>`<span class="badge b-${s}">${ic(SEV[s][1],12)}${SEV[s][0]}</span>`;
+const stBadge=s=>`<span class="badge b-${s}">${ic(ST[s][1],12)}${ST[s][0]}</span>`;
+const gcol=g=>g>=8.5?'var(--good)':g>=6?'var(--warn)':'var(--crit)';
+const exStatus=e=>e.findings.some(f=>f.sev==='critico'||f.sev==='errore')?'bad':e.findings.some(f=>f.sev==='avviso')?'warn':'ok';
+function ring(grade,score,size=120,label='su 10'){
+  const r=size/2-8,c=2*Math.PI*r,p=Math.max(0,Math.min(100,score))/100;
+  return `<div class="ring" style="width:${size}px;height:${size}px;--fs:${Math.round(size*.3)}px"><svg width="${size}" height="${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--surface-3)" stroke-width="${size>90?10:7}"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${gcol(grade)}" stroke-width="${size>90?10:7}" stroke-linecap="round" stroke-dasharray="${c*p} ${c}" transform="rotate(-90 ${size/2} ${size/2})"/></svg><div class="c"><b>${grade.toFixed(1).replace('.0','')}</b><span>${label}</span></div></div>`;
+}
+function copyCmd(b){const pre=b.closest('.cmd').querySelector('pre');navigator.clipboard?.writeText(pre.textContent);b.textContent='Copiato ✓';setTimeout(()=>b.textContent='Copia',1300)}
+const cmdBlock=(dev,cmds,note)=>`<div class="cmd">${dev?`<div class="dv">${esc(dev)}${note?` <span class="muted" style="font-weight:400">· ${esc(note)}</span>`:''}</div>`:''}<div class="pw"><pre>${esc(cmds.join('\n'))}</pre><button class="btn sm" onclick="copyCmd(this)">Copia</button></div></div>`;
+// tema
+(function(){let t=null;try{t=localStorage.getItem('pte-theme')}catch(e){}if(t)document.documentElement.dataset.theme=t;
+ $('#theme').onclick=()=>{const cur=document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');const n=cur==='dark'?'light':'dark';document.documentElement.dataset.theme=n;try{localStorage.setItem('pte-theme',n)}catch(e){}}})();
+
+// ======================================================= routing
+let R={page:'overview'};
+function nav(page,ex,sub,arg){const h=[page,ex,sub,arg].filter(x=>x!==undefined&&x!==null&&x!=='').join('/');if(location.hash.slice(1)===h)route();else location.hash=h}
+function route(){
+  const [page,ex,sub,arg]=decodeURIComponent(location.hash.slice(1)||'overview').split('/');
+  R={page:page||'overview',ex:ex!==undefined?+ex:null,sub:sub||'riepilogo',arg};
+  if(R.page==='ex'&&!(R.ex>=0&&R.ex<D.exercises.length))R={page:'overview'};
+  drawNav();
+  const m=$('#main');
+  if(R.page==='ex')renderEx();else if(R.page==='pdu')m.innerHTML=pagePdu();else if(R.page==='logs')renderLogs();else if(R.page==='cfg')renderCfg();else if(R.page==='glossario')m.innerHTML=pageGloss();else m.innerHTML=pageOverview();
+  if(!R.keepScroll)window.scrollTo(0,0);
+  afterRender();
+}
+window.addEventListener('hashchange',route);
+function drawNav(){
+  const a=(k,label,extra,on)=>`<a href="#${k}" class="${on?'on':''}">${label}${extra||''}</a>`;
+  $('#nav').innerHTML=a('overview','Panoramica','',R.page==='overview')+'<h6>Esercizi</h6>'+
+   D.exercises.map((e,i)=>a('ex/'+i,`<span class="dot ${exStatus(e)}"></span>${esc(e.name)}`,`<span class="g">${e.grade.toFixed(1)}</span>`,R.page==='ex'&&R.ex===i)).join('')+
+   '<h6>Strumenti</h6>'+a('pdu','Test dello studente','',R.page==='pdu')+a('logs','Comandi digitati','',R.page==='logs')+a('cfg','Configurazioni','',R.page==='cfg')+a('glossario','Glossario','',R.page==='glossario');
+}
+$('#fileinfo').innerHTML=`<b>${esc(D.meta.file)}</b>Packet Tracer ${esc(D.meta.version)}<br>Analizzato il ${esc(D.meta.generated)}`;
+
+// ======================================================= helpers dati
+const allFindings=()=>D.exercises.flatMap((e,i)=>e.findings.map(f=>({...f,exi:i})));
+function verdictText(e){
+  const fails=e.tests.filter(t=>t.verdict==='fail'),exp=e.tests.filter(t=>t.exp!==null);
+  const errs=e.findings.filter(f=>f.sev==='critico'||f.sev==='errore');
+  if(!errs.length&&!fails.length)return e.findings.some(f=>f.sev==='avviso')?'Funziona correttamente, con qualche dettaglio da sistemare.':'Esercizio svolto correttamente: la rete si comporta come previsto.';
+  if(!fails.length)return `La connettività è corretta, ma ci sono ${errs.length} ${errs.length>1?'errori':'errore'} di configurazione.`;
+  return `${fails.length} ${fails.length>1?'test non danno':'test non dà'} l'esito atteso su ${exp.length}: ${errs.length>1?'ci sono '+errs.length+' errori':'c\'è un errore'} da correggere.`;
+}
+function vlanColor(e,v){if(v==null)return null;const ids=[...new Set([...e.links.map(l=>l.vlan),...e.hosts.map(h=>h.vlan)].filter(x=>x!=null))].sort((a,b)=>a-b);const i=ids.indexOf(v);return i<0?'var(--v8)':`var(--v${(i%7)+1})`}
+function vlanName(e,v){const n=e.vlanNames[String(v)];return n&&!/^VLAN0*\d+$/.test(n)?n:''}
+
+// ======================================================= panoramica
+function pageOverview(){
+  const M=D.meta,F=allFindings(),errs=F.filter(f=>f.sev==='critico'||f.sev==='errore'),warns=F.filter(f=>f.sev==='avviso');
+  const bad=D.exercises.filter(e=>exStatus(e)==='bad');
+  const verdict=!errs.length?(warns.length?'Lavoro corretto: restano solo piccoli dettagli da migliorare.':'Lavoro eccellente: tutti gli esercizi sono corretti.'):
+    `Lavoro ${M.grade>=8?'molto buono':M.grade>=6?'sufficiente':'da rivedere'}: ${errs.length} ${errs.length>1?'errori':'errore'} da correggere in ${bad.map(e=>e.name).join(', ')}.`;
+  return `<div class="stack">
+  <div class="card"><div class="hero">${ring(M.grade,M.score,132)}<div class="txt"><div class="crumb">Valutazione complessiva</div><h1>${esc(M.file.replace(/\.(pkt|pka)$/i,''))}</h1>
+   <p class="verdict">${esc(verdict)}</p><div class="row">${D.exercises.map((e,i)=>`<a class="chip" href="#ex/${i}"><span class="dot ${exStatus(e)}"></span>${esc(e.name)} · ${e.grade.toFixed(1)}</a>`).join('')}</div></div></div></div>
+  <div class="gk">
+   ${kpi('Test con esito atteso',`${M.passed}<span class="muted" style="font-size:16px"> / ${M.tests}</span>`,'ping simulati tra tutti gli host')}
+   ${kpi('Errori',M.sev.critico+M.sev.errore,errs.length?'da correggere':'nessuno')}
+   ${kpi('Avvisi',M.sev.avviso,'migliorabili')}
+   ${kpi('Dispositivi',M.devices,`${M.links} collegamenti · ${D.exercises.length} esercizi`)}
+  </div>
+  ${errs.length||warns.length?`<div class="card"><h2>Da correggere</h2><p class="hint">I problemi più importanti, in ordine di gravità. Clicca per aprire la spiegazione e la correzione.</p>
+   <div class="fl">${[...errs,...warns].map(f=>`<a class="f sev-${f.sev}" style="display:flex;gap:10px;padding:11px 14px;color:inherit;text-decoration:none" href="#ex/${f.exi}/problemi/${encodeURIComponent(f.title.slice(0,40))}">${sevBadge(f.sev)}<span style="flex:1;min-width:0"><b style="font-weight:600">${esc(f.title)}</b><br><small class="muted">${esc(D.exercises[f.exi].name)} · ${esc(f.cat)}</small></span><span class="muted">${ic('chev')}</span></a>`).join('')}</div></div>`:''}
+  <div><h2 style="margin:6px 0 10px">Esercizi</h2><div class="g3">${D.exercises.map((e,i)=>exCard(e,i)).join('')}</div></div>
+  <div class="card"><h2>Mappa per argomento</h2><p class="hint">Per ogni esercizio, lo stato di ciascuna area. Clicca un'icona per vedere i dettagli.</p><div class="tw"><table class="heat"><thead><tr><th>Esercizio</th>${D.areas.map(a=>`<th>${esc(a.name)}</th>`).join('')}<th class="num">Voto</th></tr></thead><tbody>
+   ${D.exercises.map((e,i)=>`<tr><td><a href="#ex/${i}"><b>${esc(e.name)}</b></a></td>${e.areas.map(a=>`<td><a class="hc b-${a.status} tip" data-tip="${esc(a.name)}: ${esc(areaText(a))}" href="#ex/${i}/problemi/area:${a.key}">${ic(ST[a.status][1],13)}</a></td>`).join('')}<td class="num"><b>${e.grade.toFixed(1)}</b></td></tr>`).join('')}
+   </tbody></table></div><div class="legend mt">${['ok','warn','bad','na'].map(s=>`<span>${stBadge(s)}</span>`).join('')}</div></div>
+  ${M.isolated.length?`<p class="muted" style="font-size:12.5px">Dispositivi non collegati ed esclusi dall'analisi: ${M.isolated.map(esc).join(', ')}.</p>`:''}
+  <details class="card"><summary style="cursor:pointer;font-weight:650">Come viene calcolato il voto</summary><div class="ink2 mt">
+   <p>Il programma legge il file .pkt, ricostruisce la rete e simula il comportamento di switch e router (VLAN, trunk, routing, ACL, NAT). Poi esegue un ping tra ogni coppia di host e verso i gateway.</p>
+   <p><b>L'esito atteso viene dedotto dalla configurazione:</b> host della stessa rete e della stessa VLAN devono comunicare; host della stessa rete ma in VLAN diverse devono restare isolati; host di reti diverse con gateway devono comunicare attraverso il router.</p>
+   <p><b>Punteggio</b> = 65% connettività (test con esito atteso) + 35% qualità della configurazione (critico −20, errore −10, avviso −3, suggerimenti 0). Il voto in decimi è arrotondato per difetto al mezzo punto.</p></div></details>
+  </div>`;
+}
+const kpi=(l,v,s)=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+function areaText(a){if(a.status==='na')return 'non presente in questo esercizio';const p=[];if(a.errors)p.push(a.errors+(a.errors>1?' errori':' errore'));if(a.warnings)p.push(a.warnings+(a.warnings>1?' avvisi':' avviso'));if(a.tips)p.push(a.tips+(a.tips>1?' suggerimenti':' suggerimento'));return p.length?p.join(', '):'nessun problema'}
+function exCard(e,i){
+  const st=exStatus(e);
+  return `<a class="card ex-card" href="#ex/${i}" style="color:inherit;text-decoration:none"><div class="thumb">${topoSvg(e,{mini:true})}</div>
+   <div class="row" style="gap:10px">${ring(e.grade,e.score,54,'')}<div style="flex:1;min-width:0"><b style="font-size:15px">${esc(e.name)}</b><div class="muted" style="font-size:12.5px">${esc(verdictText(e))}</div></div></div>
+   <div class="row" style="gap:5px">${e.topics.map(t=>`<span class="chip">${esc(t)}</span>`).join('')}</div></a>`;
+}
+
+// ======================================================= esercizio
+const SUBS=[['riepilogo','Riepilogo'],['problemi','Problemi'],['connettivita','Connettività'],['dispositivi','Dispositivi'],['indirizzi','Indirizzi IP'],['correzioni','Comandi correttivi']];
+function renderEx(){
+  const e=D.exercises[R.ex],i=R.ex;
+  const nErr=e.findings.filter(f=>f.sev==='critico'||f.sev==='errore').length;
+  const counts={problemi:`<span class="n ${nErr?'bad':''}">${e.findings.length}</span>`,connettivita:`<span class="n">${e.tests.length}</span>`,dispositivi:`<span class="n">${e.devices.length}</span>`,correzioni:fixPlan(e).length?`<span class="n ${nErr?'bad':''}">${fixPlan(e).length}</span>`:''};
+  $('#main').innerHTML=`<div class="crumb"><a href="#overview">Panoramica</a> / ${esc(e.name)}</div>
+   <div class="hero">${ring(e.grade,e.score,104)}<div class="txt"><h1>${esc(e.name)}</h1><p class="verdict" style="margin:4px 0 8px">${esc(verdictText(e))}</p>
+   <div class="row" style="gap:6px">${e.topics.map(term).join('')}<span class="muted" style="font-size:12.5px">· ${e.devices.length} dispositivi · connettività ${e.conn.toFixed(0)}% · qualità ${e.quality.toFixed(0)}/100</span></div></div></div>
+   <div class="tabs" role="tablist">${SUBS.map(([k,l])=>`<button class="${R.sub===k?'on':''}" onclick="nav('ex',${i},'${k}')">${l}${counts[k]||''}</button>`).join('')}</div>
+   <div id="sub"></div>`;
+  if(R.sub==='problemi')PF=(R.arg||'').startsWith('area:')?{sev:null,area:R.arg.slice(5)}:{sev:null,area:null};
+  const S={riepilogo:subSummary,problemi:subProblems,connettivita:subConn,dispositivi:subDevices,indirizzi:subIp,correzioni:subFix}[R.sub]||subSummary;
+  $('#sub').innerHTML=S(e,i);
+  if(R.sub==='connettivita'&&R.arg)showTest(R.arg,true);
+  if(R.sub==='dispositivi'&&R.arg)showDevice(R.arg,true);
+}
+function areaGrid(e,i){return `<div class="areas">${e.areas.map(a=>{const c={ok:'b-ok',tip:'b-ok',warn:'b-warn',bad:'b-bad',na:'b-na'}[a.status];
+  return `<button class="area ${a.status==='na'?'na':''}" onclick="nav('ex',${i},'problemi','area:${a.key}')"><span class="ic ${c}">${ic(ST[a.status][1],15)}</span><span><b>${esc(a.name)}</b><small>${esc(areaText(a))}</small></span></button>`}).join('')}</div>`}
+function subSummary(e,i){
+  const fails=e.tests.filter(t=>t.verdict==='fail'),ok=e.tests.filter(t=>t.verdict==='ok'),iso=e.tests.filter(t=>t.verdict==='isolato'),leak=e.tests.filter(t=>t.verdict==='leak');
+  const errs=e.findings.filter(f=>f.sev==='critico'||f.sev==='errore'),warns=e.findings.filter(f=>f.sev==='avviso');
+  const plan=fixPlan(e);
+  const works=[];if(ok.length)works.push(`${ok.length} ping tra host che devono comunicare riescono`);if(iso.length)works.push(`${iso.length} ping tra VLAN diverse vengono correttamente bloccati`);
+  const broken=errs.map(f=>f.title);if(leak.length)broken.push(`${leak.length} ping passano tra VLAN che dovrebbero essere isolate`);
+  return `<div class="g2"><div class="card tcard"><div class="hd"><h2>Topologia</h2><span class="sp"></span><button class="btn sm" onclick="togglePorts(this)">Mostra porte</button></div><div class="bd" id="topo">${topoSvg(e,{})}</div><div class="ft">${topoLegend(e)}</div></div>
+   <div class="stack"><div class="card"><h2>In breve</h2>
+    ${works.length?`<div class="callout good mt">${ic('check',16)}<div><b>Cosa funziona</b><div class="ink2">${works.map(esc).join('<br>')}</div></div></div>`:''}
+    ${broken.length?`<div class="callout bad mt">${ic('x',16)}<div><b>Cosa non funziona</b><div class="ink2">${broken.map(esc).join('<br>')}</div></div></div>`:`<div class="callout info mt">${ic('check',16)}<div>Nessun errore bloccante.${warns.length?` ${warns.length} ${warns.length>1?'avvisi':'avviso'} da valutare.`:''}</div></div>`}
+    ${errs.length&&errs[0].fix.length?`<div class="mt"><div class="lbl">Prima cosa da fare</div>${errs[0].fix.map(x=>cmdBlock(x.dev,x.cmds)).join('')}<a class="btn sm mt" href="#ex/${i}/correzioni">Tutti i comandi correttivi →</a></div>`:''}
+   </div>
+   <div class="card"><h2>Valutazione per area</h2><p class="hint">Clicca un'area per vedere i problemi relativi.</p>${areaGrid(e,i)}</div></div></div>`;
+}
+function topoLegend(e){
+  const vl=[...new Set([...e.links.map(l=>l.vlan),...e.hosts.map(h=>h.vlan)].filter(x=>x!=null))].sort((a,b)=>a-b);
+  return `<div class="legend">${vl.map(v=>`<span><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" stroke="${vlanColor(e,v)}" stroke-width="3" stroke-linecap="round"/></svg>VLAN ${v}${vlanName(e,v)?' '+esc(vlanName(e,v)):''}</span>`).join('')}
+   ${e.links.some(l=>l.trunk)?`<span><svg width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="var(--ink-2)" stroke-width="6" stroke-linecap="round"/><line x1="1" y1="5" x2="21" y2="5" stroke="var(--surface)" stroke-width="2"/></svg>trunk</span>`:''}
+   ${e.links.some(l=>!l.up)?`<span><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" stroke="var(--crit)" stroke-width="2.5" stroke-dasharray="4 3"/></svg>inattivo</span>`:''}
+   ${e.links.some(l=>l.issue)?`<span><span class="badge b-warn" style="padding:0 5px">!</span>VLAN non coerenti</span>`:''}
+   <span><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" opacity=".55"/></svg>percorso del test</span></div>`;
+}
+let SHOWPORTS=false;
+function togglePorts(b){SHOWPORTS=!SHOWPORTS;b.textContent=SHOWPORTS?'Nascondi porte':'Mostra porte';const t=R.test?findTest(R.test):null;$('#topo').innerHTML=topoSvg(D.exercises[R.ex],{test:t&&t.t})}
+
+// ----------------------------------------------- topologia SVG
+function topoSvg(e,o){
+  const devs=e.devices;if(!devs.length)return '';
+  const mini=!!o.mini,test=o.test;
+  const xs=devs.map(d=>d.x),ys=devs.map(d=>d.y);
+  const minx=Math.min(...xs),maxx=Math.max(...xs),miny=Math.min(...ys),maxy=Math.max(...ys);
+  const W=mini?320:760,pad=mini?22:56,sx=Math.max(1,maxx-minx),sy=Math.max(1,maxy-miny);
+  const k=Math.min((W-2*pad)/sx,(mini?76:430)/sy,mini?1.4:3);
+  const H=mini?120:Math.max(220,sy*k+2*pad+16);
+  const P={};devs.forEach(d=>P[d.name]=[pad+(d.x-minx)*k+(W-2*pad-sx*k)/2,(mini?(H-sy*k)/2:pad)+(d.y-miny)*k]);
+  const hostVlan={};e.hosts.forEach(h=>hostVlan[h.name]=h.vlan);
+  const onPath=new Set(),bad=new Set();
+  if(test){[...test.req,...test.rep].forEach(h=>{h.l2.forEach(s=>{onPath.add(s.from+'|'+s.fp+'|'+s.to+'|'+s.tp);onPath.add(s.to+'|'+s.tp+'|'+s.from+'|'+s.fp)})});
+    const roots=(test.root||[]).filter(r=>P[r]);(roots.length?roots:test.failed_at?[test.failed_at]:[]).forEach(r=>bad.add(r));}
+  const ns=mini?11:19;
+  let s=`<svg class="topo" viewBox="0 0 ${W} ${H}" ${mini?'preserveAspectRatio="xMidYMid meet"':''} role="img" aria-label="Topologia ${esc(e.name)}">`;
+  let marks='';
+  e.links.forEach(l=>{const a=P[l.a],b=P[l.b];if(!a||!b)return;
+    const col=l.vlan!=null?vlanColor(e,l.vlan):'var(--line-2)';
+    const tip=`${l.a} ${l.pa} ↔ ${l.b} ${l.pb}\n${l.up?'attivo':'INATTIVO: '+l.why}${l.carry?'\n'+l.carry:''}\ncavo: ${l.cable.replace(/^e/,'')}`;
+    const key=l.a+'|'+l.pa+'|'+l.b+'|'+l.pb;
+    if(onPath.has(key))s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="var(--accent)" stroke-width="${mini?6:11}" stroke-linecap="round" opacity=".35"/>`;
+    if(!l.up)s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="var(--crit)" stroke-width="${mini?1.6:2.5}" stroke-dasharray="6 4"><title>${esc(tip)}</title></line>`;
+    else if(l.trunk)s+=`<g><title>${esc(tip)}</title><line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="var(--ink-2)" stroke-width="${mini?3.5:6}" stroke-linecap="round"/><line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="var(--surface)" stroke-width="${mini?1.2:2}"/></g>`;
+    else s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col}" stroke-width="${mini?1.8:3}" stroke-linecap="round"><title>${esc(tip)}</title></line>`;
+    const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+    if(!mini){
+      if(!l.up)marks+=`<g><title>${esc(tip)}</title><circle cx="${mx}" cy="${my}" r="9" fill="var(--crit)"/><use href="#i-x" x="${mx-6}" y="${my-6}" width="12" height="12" style="color:#fff"/></g>`;
+      else if(l.issue)marks+=`<g><title>${esc(tip)}</title><circle cx="${mx}" cy="${my}" r="9" fill="var(--warn)"/><text x="${mx}" y="${my+4}" text-anchor="middle" style="fill:#141413;stroke:none;font-weight:800;font-size:12px">!</text></g>`;
+      if(SHOWPORTS){const lab=(p,q,t)=>{const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy)||1,f=Math.min(34,L*.32);return `<text class="pl" x="${p[0]+dx/L*f}" y="${p[1]+dy/L*f-4}" text-anchor="middle">${esc(t)}</text>`};marks+=lab(a,b,l.pa)+lab(b,a,l.pb)}
+    }
+  });
+  s+=marks;
+  devs.forEach(d=>{const[x,y]=P[d.name];const vc=d.kind==='host'?vlanColor(e,hostVlan[d.name]):null;
+    s+=`<g class="dev" ${mini?'':`onclick="nav('ex',${R.ex},'dispositivi','${esc(d.name).replace(/'/g,"\\'")}')"`}><title>${esc(d.name)} · ${esc(KIND[d.kind]||d.kind)} ${esc(d.model)}${d.label?'\n'+esc(d.label):''}</title>`;
+    if(bad.has(d.name))s+=`<circle cx="${x}" cy="${y}" r="${ns+7}" fill="var(--crit)" opacity=".18"/><circle class="hal" cx="${x}" cy="${y}" r="${ns+7}" stroke="var(--crit)"/>`;
+    if(vc)s+=`<circle cx="${x}" cy="${y}" r="${ns+2}" fill="none" stroke="${vc}" stroke-width="${mini?2:3}"/>`;
+    s+=`<use href="#i-${icoKind(d.kind)}" x="${x-ns}" y="${y-ns}" width="${ns*2}" height="${ns*2}"/>`;
+    if(!mini){s+=`<text x="${x}" y="${y+ns+15}" text-anchor="middle" style="font-weight:600">${esc(d.name)}</text>`;if(d.label)s+=`<text class="ipl" x="${x}" y="${y+ns+28}" text-anchor="middle">${esc(d.label)}</text>`}
+    s+='</g>';});
+  return s+'</svg>';
+}
+
+// ----------------------------------------------- problemi
+let PF={sev:null,area:null};
+function subProblems(e,i){
+  const fs=e.findings;
+  const cnt=s=>fs.filter(f=>f.sev===s).length;
+  if(!fs.length)return `<div class="card"><div class="callout good">${ic('check',16)}<div><b>Nessun problema rilevato.</b></div></div></div>`;
+  const chips=`<div class="row" style="gap:6px;margin-bottom:12px"><span class="muted" style="font-size:12.5px">Gravità</span>${['critico','errore','avviso','info'].filter(cnt).map(s=>`<button class="chip ${PF.sev===s?'on':''}" onclick="PF.sev=PF.sev==='${s}'?null:'${s}';redrawProblems()">${SEV[s][0]} ${cnt(s)}</button>`).join('')}
+   <span class="muted" style="font-size:12.5px;margin-left:8px">Area</span><select onchange="PF.area=this.value||null;redrawProblems()"><option value="">Tutte</option>${D.areas.map(a=>`<option value="${a.key}" ${PF.area===a.key?'selected':''}>${esc(a.name)} (${fs.filter(f=>f.area===a.key).length})</option>`).join('')}</select></div>`;
+  return `<div class="card"><h2>Problemi e correzioni</h2><p class="hint">Ogni voce spiega cosa non va, perché e come correggerlo. Gli errori sono aperti, i suggerimenti chiusi.</p>${chips}<div id="plist">${problemList(e)}</div></div>`;
+}
+function redrawProblems(){$('#sub').innerHTML=subProblems(D.exercises[R.ex],R.ex)}
+function problemList(e){
+  let fs=e.findings.filter(f=>(!PF.sev||f.sev===PF.sev)&&(!PF.area||f.area===PF.area));
+  if(!fs.length)return '<p class="empty">Nessun problema con questi filtri.</p>';
+  const groups=[['Errori da correggere',fs.filter(f=>f.sev==='critico'||f.sev==='errore')],['Avvisi',fs.filter(f=>f.sev==='avviso')],['Suggerimenti e buone pratiche',fs.filter(f=>f.sev==='info')]];
+  const want=decodeURIComponent((R.arg||'')).replace(/^area:.*/,'');
+  return groups.filter(g=>g[1].length).map(([t,list])=>`<div class="group-h">${esc(t)} <span class="muted" style="font-weight:400">(${list.length})</span></div><div class="fl">${list.map(f=>findingHtml(f,f.sev!=='info'||(want&&f.title.startsWith(want)),want&&f.title.startsWith(want))).join('')}</div>`).join('<div style="height:10px"></div>');
+}
+function findingHtml(f,open,flash){
+  return `<details class="f sev-${f.sev}${flash?' flash':''}" ${open?'open':''} ${flash?'id="flash"':''}><summary>${sevBadge(f.sev)}<span class="tt"><b>${esc(f.title)}</b><small>${esc(f.cat)}${f.devices.length?' · '+f.devices.map(esc).join(', '):''}</small></span><span class="chev">${ic('chev')}</span></summary>
+   <div class="bd">${f.detail?`<div class="ink2">${esc(f.detail)}</div>`:''}
+   ${f.why?`<div class="why"><b>Perché succede.</b> ${esc(f.why)}</div>`:''}
+   ${f.fix.length?`<div><div class="lbl">Come correggere</div><div class="stack" style="gap:8px">${f.fix.map(x=>cmdBlock(x.dev,x.cmds)).join('')}</div></div>`:''}
+   ${f.tests.length?`<div><a class="btn sm" href="#ex/${R.ex}/connettivita/${f.tests[0]}">Vedi il percorso del pacchetto →</a></div>`:''}</div></details>`;
+}
+
+// ----------------------------------------------- comandi correttivi
+function fixPlan(e,optional=false){
+  const by=new Map(),o={critico:0,errore:1,avviso:2,info:3};
+  e.findings.filter(f=>f.fix.length&&(optional?f.sev==='info':f.sev!=='info')).forEach(f=>f.fix.forEach(x=>{
+    if(!by.has(x.dev))by.set(x.dev,{dev:x.dev,sev:f.sev,blocks:[]});
+    const g=by.get(x.dev);const key=x.cmds.join('\n');if(g.blocks.some(b=>b.key===key))return;
+    g.blocks.push({key,cmds:x.cmds,title:f.title,sev:f.sev});if(o[f.sev]<o[g.sev])g.sev=f.sev;}));
+  return [...by.values()].sort((a,b)=>o[a.sev]-o[b.sev]);
+}
+function fullCmds(p){
+  const lines=p.blocks.flatMap(b=>b.cmds);
+  const manual=p.dev.startsWith('(')||lines.every(l=>/^(Desktop|Default|Assegnare|Sostituire)/.test(l));
+  if(manual)return lines;
+  const save=lines.some(l=>/^copy running-config/.test(l));
+  const body=lines.filter(l=>l!=='end'&&!/^copy running-config/.test(l));
+  return [...(body.length?['enable','configure terminal',...body,'end']:['enable']),...(save?['copy running-config startup-config']:[])];
+}
+function subFix(e,i){
+  const needed=fixPlan(e),tips=fixPlan(e,true);
+  if(!needed.length&&!tips.length)return '<div class="card"><p class="empty">Nessuna correzione necessaria.</p></div>';
+  const devBlock=p=>`<div class="card"><div class="row"><span style="width:32px;height:32px;display:grid;place-items:center">${ic(icoKind((e.devices.find(d=>d.name===p.dev)||{}).kind),28)}</span><div><b>${esc(p.dev)}</b><div class="muted" style="font-size:12px">${p.blocks.length} ${p.blocks.length>1?'interventi':'intervento'}</div></div><span class="sp"></span>${sevBadge(p.sev)}</div>
+     <ul class="ink2" style="margin:10px 0;padding-left:18px">${p.blocks.map(b=>`<li>${esc(b.title)}</li>`).join('')}</ul>${cmdBlock('',fullCmds(p))}</div>`;
+  const grid=l=>`<div class="g3" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">${l.map(devBlock).join('')}</div>`;
+  return `<p class="hint">I comandi raccolti per dispositivo, pronti da incollare nella CLI. Per gli host le indicazioni si applicano da Desktop › IP Configuration.</p>
+   ${needed.length?`<div class="group-h">Necessari</div>${grid(needed)}`:'<div class="callout good">'+ic('check',16)+'<div>Nessuna correzione necessaria.</div></div>'}
+   ${tips.length?`<details class="mt" ${needed.length?'':'open'}><summary class="group-h" style="cursor:pointer">Facoltativi: buone pratiche (${tips.length} dispositivi)</summary><div class="mt">${grid(tips)}</div></details>`:''}`;
+}
+
+// ----------------------------------------------- connettività
+function subConn(e,i){
+  const hosts=e.hosts.filter(h=>h.ip);
+  const c={};e.tests.forEach(t=>c[t.verdict]=(c[t.verdict]||0)+1);
+  return `<div class="g2" style="align-items:start"><div class="stack"><div class="card"><h2>Matrice di connettività</h2><p class="hint">Riga = chi invia il ping, colonna = destinazione. Clicca una cella per seguire il pacchetto.</p>${matrix(e,hosts)}
+    <div class="legend mt">${Object.entries(VERD).filter(([k])=>c[k]).map(([k,[i,l,d]])=>`<span><i class="sw v-${k}">${ic(i,11)}</i>${l} <span class="muted">(${d})</span> · ${c[k]}</span>`).join('')}</div></div>
+    <div class="card"><h2>Elenco dei test</h2><div class="row" style="gap:6px;margin:6px 0 10px">${['tutti','fail','ok','isolato','leak','info'].filter(k=>k==='tutti'||c[k]).map(k=>`<button class="chip ${k==='tutti'?'on':''}" data-f="${k}" onclick="filterTests(this)">${k==='tutti'?'Tutti':VERD[k][1]+' · '+VERD[k][2]}</button>`).join('')}</div><div class="tw" id="tlist">${testTable(e.tests)}</div></div></div>
+   <div class="card" id="inspector" style="position:sticky;top:16px"><h2>Ispettore pacchetti</h2><p class="hint">Seleziona un test per vedere passo per passo dove va il pacchetto e perché.</p>
+    <div class="callout info">${ic('chev',16)}<div>${e.tests.some(t=>t.verdict==='fail')?`<a href="#" onclick="showTest('${e.tests.find(t=>t.verdict==='fail').id}');return false">Apri il primo test fallito</a>`:'Tutti i test hanno l\'esito atteso: scegline uno dalla matrice.'}</div></div></div></div>`;
+}
+function filterTests(b){$$('[data-f]').forEach(x=>x.classList.toggle('on',x===b));const f=b.dataset.f,e=D.exercises[R.ex];$('#tlist').innerHTML=testTable(f==='tutti'?e.tests:e.tests.filter(t=>t.verdict===f))}
+function matrix(e,hosts){
+  if(hosts.length<2)return '<p class="empty">Meno di due host con indirizzo IP.</p>';
+  const idx={};e.tests.filter(t=>t.kind==='host-host').forEach(t=>idx[t.src+'>'+t.dst]=t);
+  return `<div class="tw"><table class="mx"><thead><tr><th></th>${hosts.map(h=>`<th class="c"><span>${esc(h.name)}</span></th>`).join('')}</tr></thead><tbody>
+  ${hosts.map(a=>`<tr><th style="text-align:right">${esc(a.name)} <span class="muted">${esc(a.ip)}${a.vlan!=null?' · V'+a.vlan:''}</span></th>${hosts.map(b=>{if(a.name===b.name)return '<td><div class="cell v-self"></div></td>';const t=idx[a.name+'>'+b.name];if(!t)return '<td></td>';const[ii,l,d]=VERD[t.verdict];return `<td><div class="cell v-${t.verdict}" data-t="${t.id}" title="${esc(a.name)} → ${esc(b.name)} (${esc(b.ip)}): ${l}, ${d}" onclick="showTest('${t.id}')">${ic(ii,13)}</div></td>`}).join('')}</tr>`).join('')}
+  </tbody></table></div>`;
+}
+function testTable(ts){
+  if(!ts.length)return '<p class="empty">Nessun test.</p>';
+  return `<table><thead><tr><th>Esito</th><th>Da → A</th><th>Perché era atteso</th></tr></thead><tbody>${ts.map(t=>{const[i,l,d]=VERD[t.verdict];return `<tr style="cursor:pointer" onclick="showTest('${t.id}')"><td><span class="badge b-${t.verdict}">${ic(i,11)}${l}</span></td><td><b>${esc(t.src)}</b> → ${esc(t.dst)} <span class="muted">${esc(t.ip)}${t.kind==='gateway'?' (gateway)':''}</span>${t.ok||t.verdict==='isolato'?'':`<div class="muted" style="font-size:12px">${esc(t.reason.replace(/^ARP per [\d.]+ fallita da [^:]+: /,''))}</div>`}</td><td class="ink2" style="font-size:12.5px">${esc(t.why)}</td></tr>`}).join('')}</tbody></table>`;
+}
+function findTest(id){for(const[i,e]of D.exercises.entries()){const t=e.tests.find(t=>t.id===id);if(t)return{t,i}}const p=D.pdus.find(t=>t.id===id);return p?{t:p,i:null}:null}
+function showTest(id,noNav){
+  const r=findTest(id);if(!r)return;
+  if(r.i!==null&&(R.page!=='ex'||R.ex!==r.i||R.sub!=='connettivita')){nav('ex',r.i,'connettivita',id);return}
+  R.test=id;if(!noNav)history.replaceState(null,'','#ex/'+r.i+'/connettivita/'+id);
+  const t=r.t,e=D.exercises[r.i];
+  $$('.mx .cell.sel').forEach(c=>c.classList.remove('sel'));$(`.mx .cell[data-t="${id}"]`)?.classList.add('sel');
+  const[ii,l,d]=VERD[t.verdict];
+  // striscia del percorso: dispositivi L3 + switch attraversati
+  const strip=[];t.req.forEach((h,n)=>{strip.push({n:h.dev,x:h.action==='drop',ok:h.action==='deliver'});h.l2.forEach((s,j)=>{if(j<h.l2.length-1)strip.push({n:s.to,sw:true})})});
+  if(!t.ok&&t.root&&t.root.length&&!strip.some(s=>s.n===t.root[0]))strip.push({n:t.root[0],x:true,root:true});
+  const box=$('#inspector');
+  box.innerHTML=`<div class="row"><h2 style="margin:0">Ispettore pacchetti</h2><span class="sp"></span><span class="badge b-${t.verdict}">${ic(ii,12)}${l}</span></div>
+   <p class="ink2" style="margin:8px 0 4px">Ping da <b>${esc(t.src)}</b> <span class="muted">${esc(t.src_ip)}</span> a <b>${esc(t.dst)}</b> <span class="muted">${esc(t.ip)}</span></p>
+   <p class="muted" style="font-size:12.5px;margin:0 0 8px">Atteso: ${t.exp===null?'nessun esito prescritto':t.exp?'deve riuscire':'deve essere bloccato'} — ${esc(t.why)}</p>
+   <div class="path">${strip.map((s,n)=>`${n?`<span class="ar">${ic('chev',12)}</span>`:''}<span class="n ${s.x?'x':s.ok?'ok':s.sw?'sw':''}">${s.x?ic('x',11):s.ok?ic('check',11):''}${esc(s.n)}${s.root?' (causa)':''}</span>`).join('')}</div>
+   ${!t.ok?`<div class="callout ${t.verdict==='fail'?'bad':'info'} mt">${ic(t.verdict==='fail'?'x':'dash',16)}<div><b>${t.verdict==='fail'?'Perché fallisce':'Perché viene bloccato'}</b><div class="ink2">${esc(t.reason.replace(/^ARP per [\d.]+ fallita da [^:]+: /,''))}</div>
+     ${t.fix.length&&t.verdict==='fail'?`<div class="mt"><div class="lbl">Correzione</div>${t.fix.map(x=>cmdBlock(x.dev,x.cmds)).join('')}</div>`:''}</div></div>`:''}
+   <div class="mt" style="background:var(--surface-2);border-radius:10px">${topoSvg(e,{test:t})}</div>
+   <div class="mt"><div class="subtabs" id="dirtabs"><button class="on" onclick="dirTab(this,'req')">Andata (echo request)</button><button onclick="dirTab(this,'rep')">Ritorno (echo reply)</button></div>
+   <div id="dir-req">${stepsHtml(t.req)}</div><div id="dir-rep" style="display:none">${t.rep.length?stepsHtml(t.rep):`<p class="empty">${t.ok?'—':'La risposta non parte perché la richiesta non arriva a destinazione.'}</p>`}</div></div>`;
+  if(!noNav&&innerWidth<980)box.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function dirTab(b,k){$$('#dirtabs button').forEach(x=>x.classList.toggle('on',x===b));$('#dir-req').style.display=k==='req'?'':'none';$('#dir-rep').style.display=k==='rep'?'':'none'}
+function stepsHtml(hs){
+  if(!hs.length)return '<p class="empty">Il pacchetto non parte.</p>';
+  return '<div class="steps">'+hs.map(h=>`<div class="step ${h.action}"><b>${esc(h.dev)}</b> <span class="meta">${h.in?'entra da '+esc(h.in):''}${h.in&&h.out?' · ':''}${h.out?'esce da '+esc(h.out):''}</span>
+   <div class="d">${esc(h.detail)}</div><div class="meta">${{forward:'inoltra',deliver:'consegnato',drop:'scartato'}[h.action]} · src ${esc(h.src)} → dst ${esc(h.dst)}</div>
+   ${h.l2.length?`<div class="l2">${h.l2.map(s=>`<span>${esc(s.from)} ${esc(s.fp)} → ${esc(s.to)} ${esc(s.tp)}${s.vlan!=null?' · VLAN '+s.vlan:''}${s.tag!=null?' (tag)':''}</span>`).join('')}</div>`:''}</div>`).join('')+'</div>';
+}
+
+// ----------------------------------------------- dispositivi
+function subDevices(e,i){
+  const order={router:0,l3switch:1,switch:2,hub:3,host:4};
+  const ds=[...e.devices].sort((a,b)=>(order[a.kind]??5)-(order[b.kind]??5)||a.name.localeCompare(b.name,'it',{numeric:true}));
+  return `<p class="hint">Clicca un dispositivo per vedere interfacce, VLAN, tabella di routing e configurazione.</p><div class="g3" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${ds.map(d=>{
+    const up=d.ifaces.filter(x=>x.up===true).length,dn=d.ifaces.filter(x=>x.up===false&&(x.nb||x.ip)).length;
+    const issues=e.findings.filter(f=>f.devices.includes(d.name)&&f.sev!=='info').length;
+    return `<button class="dcard" data-dev="${esc(d.name)}" onclick="showDevice('${esc(d.name).replace(/'/g,"\\'")}')"><span class="ico">${ic(icoKind(d.kind),28)}</span><span style="min-width:0;flex:1"><b>${esc(d.name)}</b><small>${esc(KIND[d.kind]||d.kind)} · ${esc(d.model)}${d.kind==='host'&&d.label?' · '+esc(d.label):''}</small>
+     <span class="stat">${d.kind!=='host'?`<span class="up">${up} up</span>${dn?`<span class="down">${dn} down</span>`:''}`:''}${issues?`<span class="badge b-errore" style="padding:0 7px">${issues} ${issues>1?'problemi':'problema'}</span>`:''}${d.saved===false?'<span class="badge b-avviso" style="padding:0 7px">non salvata</span>':''}</span></span></button>`}).join('')}</div>
+   <div id="devdetail" class="mt"></div>`;
+}
+function showDevice(n,noNav){
+  const e=D.exercises[R.ex],d=e.devices.find(x=>x.name===n);if(!d)return;
+  if(R.sub!=='dispositivi'){nav('ex',R.ex,'dispositivi',n);return}
+  if(!noNav)history.replaceState(null,'','#ex/'+R.ex+'/dispositivi/'+encodeURIComponent(n));
+  $$('.dcard').forEach(c=>c.classList.toggle('on',c.dataset.dev===n));
+  const box=$('#devdetail');box.innerHTML=`<div class="card">${devPanel(d,e)}</div>`;box.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function devPanel(d,e){
+  const fs=e?e.findings.filter(f=>f.devices.includes(d.name)):[];
+  const tabs=[['if','Interfacce']];if(d.vlans&&d.vlans.length)tabs.push(['vl','VLAN']);if(d.routes&&d.routes.length&&d.kind!=='switch')tabs.push(['rt','Routing']);if(fs.length)tabs.push(['pb',`Problemi (${fs.length})`]);if(d.config.length)tabs.push(['cf','Configurazione']);
+  const id='dp'+Math.random().toString(36).slice(2,7);
+  return `<div class="row"><span class="ico" style="width:44px;height:44px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center">${ic(icoKind(d.kind),32)}</span><div><h2 style="margin:0">${esc(d.name)}</h2><div class="muted" style="font-size:12.5px">${esc(KIND[d.kind]||d.kind)} · ${esc(d.model)}${d.config.length?' · hostname '+esc(d.hostname):''}${d.saved===false?' · <span class="down">configurazione non salvata</span>':''}</div></div></div>
+   <div class="subtabs mt" id="${id}">${tabs.map(([k,l],j)=>`<button class="${j?'':'on'}" onclick="devTab('${id}','${k}',this)">${l}</button>`).join('')}</div>
+   <div data-p="${id}-if">${ifTable(d)}</div>
+   ${d.vlans&&d.vlans.length?`<div data-p="${id}-vl" style="display:none"><table><thead><tr><th>VLAN</th><th>Nome</th><th>Porte attive</th></tr></thead><tbody>${d.vlans.map(v=>`<tr><td><span class="badge" style="background:${e?vlanColor(e,v.id)||'var(--surface-3)':'var(--surface-3)'};color:#fff">${v.id}</span></td><td>${esc(v.name)}</td><td class="ink2">${esc(v.ports.join(', '))||'—'}</td></tr>`).join('')}</tbody></table><p class="muted" style="font-size:12px">(T) = porta trunk che trasporta la VLAN</p></div>`:''}
+   ${d.routes&&d.routes.length?`<div data-p="${id}-rt" style="display:none"><p class="hint">Tabella di routing calcolata dal simulatore (come "show ip route"). C = connessa, S = statica, R = RIP, O = OSPF, D = EIGRP.</p><div class="tw"><table><thead><tr><th>Tipo</th><th>Rete</th><th>Via</th><th>Interfaccia</th><th class="num">AD/metrica</th></tr></thead><tbody>${d.routes.map(r=>`<tr><td><span class="chip">${esc(r.code)}</span></td><td class="mono">${esc(r.prefix)}</td><td class="mono">${esc(r.nh)||'<span class="muted">connessa</span>'}</td><td>${esc(r.out)}</td><td class="num">${r.code==='C'?'—':r.ad+'/'+r.metric}</td></tr>`).join('')}</tbody></table></div>${d.adj&&d.adj.length?`<div class="lbl mt">Adiacenze</div><ul class="ink2">${d.adj.map(a=>`<li>${esc(a.proto.toUpperCase())}: ${esc(a.a)} ${esc(a.ia)} ↔ ${esc(a.b)} ${esc(a.ib)}${a.area?' (area '+esc(a.area)+')':''}</li>`).join('')}</ul>`:''}</div>`:''}
+   ${fs.length?`<div data-p="${id}-pb" style="display:none"><div class="fl">${fs.map(f=>findingHtml(f,false)).join('')}</div></div>`:''}
+   ${d.config.length?`<div data-p="${id}-cf" style="display:none">${cfgHtml(d.config)}</div>`:''}`;
+}
+function devTab(id,k,b){$$('#'+id+' button').forEach(x=>x.classList.toggle('on',x===b));$$(`[data-p^="${id}-"]`).forEach(p=>p.style.display=p.dataset.p===id+'-'+k?'':'none')}
+function ifTable(d){
+  if(d.kind==='host')return `<table><thead><tr><th>Porta</th><th>IP / maschera</th><th>Gateway</th><th>Collegata a</th><th>Stato</th></tr></thead><tbody>${d.ifaces.map(i=>`<tr><td>${esc(i.name)}</td><td class="mono">${esc(i.ip)} <span class="muted">/ ${esc(i.mask)}</span>${i.dhcp?' <span class="chip">DHCP</span>':''}</td><td class="mono">${esc(i.gw)||'<span class="muted">—</span>'}</td><td>${esc(i.nb)}</td><td>${i.up?'<span class="up">up</span>':'<span class="down">down</span> <span class="muted">'+esc(i.why)+'</span>'}</td></tr>`).join('')}</tbody></table>`;
+  const ifs=d.ifaces.filter(i=>i.nb||i.ip||i.name.includes('.')||i.name.startsWith('Vlan'));
+  const rest=d.ifaces.length-ifs.length;
+  return `<div class="tw"><table><thead><tr><th>Interfaccia</th><th>Stato</th><th>IP</th><th>Modo / VLAN</th><th>Collegata a</th></tr></thead><tbody>${ifs.map(i=>`<tr><td><b>${esc(i.short)}</b></td><td>${i.up==null?'<span class="muted">—</span>':i.up?'<span class="up">up</span>':'<span class="down">down</span><div class="muted" style="font-size:11.5px">'+esc(i.why)+'</div>'}</td><td class="mono">${i.ip?esc(i.ip)+' <span class="muted">'+esc(i.mask)+'</span>':''}</td><td>${i.mode?`<span class="chip">${esc(i.mode)}</span> `:''}${esc(i.vlan||'')}${i.acl?' · ACL '+esc(i.acl):''}${i.nat?' · NAT '+esc(i.nat):''}</td><td class="ink2">${esc(i.nb)}</td></tr>`).join('')||'<tr><td colspan=5 class="empty">nessuna</td></tr>'}</tbody></table></div>${rest>0?`<p class="muted" style="font-size:12px">${rest} interfacce non collegate e senza IP nascoste.</p>`:''}`;
+}
+function cfgHtml(lines){return `<pre class="cfg" style="max-height:520px">${lines.map(l=>l.startsWith('!')?`<span class="c">${esc(l)}</span>`:/^(interface|router|vlan|line|ip route|hostname|access-list|ip access-list|ip dhcp|ip nat)/.test(l)?`<span class="k">${esc(l)}</span>`:esc(l)).join('\n')}</pre>`}
+
+// ----------------------------------------------- indirizzi
+function subIp(e,i){
+  const subs=e.subnets;
+  return `<div class="card"><h2>Reti IP</h2><p class="hint">Ogni rete con i dispositivi che la usano. In una rete corretta tutti condividono la stessa maschera e, se c'è un router, il suo indirizzo è il gateway degli host.</p>
+   <div class="g3" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${subs.map(s=>`<div style="border:1px solid var(--line);border-radius:10px;padding:12px 14px"><div class="row"><b class="mono">${esc(s.net)}</b><span class="sp"></span>${s.vlans.map(v=>`<span class="badge" style="background:${vlanColor(e,v)};color:#fff">VLAN ${v}</span>`).join(' ')}</div>
+     <div class="muted" style="font-size:12px;margin:2px 0 8px">maschera ${esc(s.mask)}${s.gateways.length?' · gateway '+s.gateways.map(esc).join(', '):' · nessun router'}</div>
+     <table><tbody>${s.members.map(m=>`<tr><td style="padding:4px 6px">${ic(icoKind(m.role==='router'?'router':m.role==='host'?'host':'switch'),16)}</td><td style="padding:4px 6px">${esc(m.dev)} <span class="muted">${esc(m.if)}</span></td><td class="mono num" style="padding:4px 6px">${esc(m.ip)}${m.up?'':' <span class="down">down</span>'}</td></tr>`).join('')}</tbody></table></div>`).join('')}</div></div>
+   <div class="card mt"><h2>Configurazione degli host</h2><div class="tw"><table><thead><tr><th>Host</th><th>IP</th><th>Maschera</th><th>Gateway</th><th>Collegato a</th><th>VLAN</th></tr></thead><tbody>
+    ${e.hosts.map(h=>`<tr><td><b>${esc(h.name)}</b></td><td class="mono">${esc(h.ip)||'<span class="down">nessuno</span>'}${h.dhcp?' <span class="chip">DHCP</span>':''}</td><td class="mono">${esc(h.mask)}</td><td class="mono">${esc(h.gw)||'<span class="muted">—</span>'}</td><td>${esc(h.sw)} <span class="muted">${esc(h.swp)}</span></td><td>${h.vlan!=null?`<span class="badge" style="background:${vlanColor(e,h.vlan)};color:#fff">${h.vlan}</span> <span class="muted">${esc(vlanName(e,h.vlan))}</span>`:'<span class="muted">—</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+
+// ======================================================= strumenti
+function pagePdu(){
+  const head=`<div class="crumb">Strumenti</div><h1>Test dello studente</h1><p class="lead">I pacchetti (Simple PDU) creati dallo studente in Packet Tracer, rieseguiti sulla configurazione attuale.</p>`;
+  if(!D.pdus.length)return head+'<div class="card mt"><p class="empty">Il file non contiene PDU salvati.</p></div>';
+  const ok=D.pdus.filter(t=>t.ok).length;
+  return head+`<div class="gk mt">${kpi('PDU salvati',D.pdus.length,'')}${kpi('Riusciti',ok,'')}${kpi('Falliti',D.pdus.length-ok,'')}</div>
+   <div class="card mt"><div class="tw"><table><thead><tr><th>Esito</th><th>Da → A</th><th>Esercizio</th><th>Dettaglio</th></tr></thead><tbody>
+   ${D.pdus.map(t=>{const ex=D.exercises.findIndex(e=>e.devices.some(d=>d.name===t.src));return `<tr><td>${t.ok?`<span class="badge b-ok">${ic('check',11)}Riuscito</span>`:`<span class="badge b-fail">${ic('x',11)}Fallito</span>`}</td><td><b>${esc(t.src)}</b> → ${esc(t.dst)} <span class="muted">${esc(t.ip)}</span></td><td>${ex>=0?`<a href="#ex/${ex}">${esc(D.exercises[ex].name)}</a>`:''}</td><td class="ink2">${esc(t.ok?'risposta ricevuta':t.reason)}</td></tr>`}).join('')}</tbody></table></div></div>`;
+}
+function renderLogs(){
+  const L=D.logs,S=D.logstats;
+  const head=`<div class="crumb">Strumenti</div><h1>Comandi digitati</h1><p class="lead">La cronologia dei comandi inseriti dallo studente nella CLI, registrata da Packet Tracer.</p>`;
+  if(!L.length){$('#main').innerHTML=head+'<div class="card mt"><p class="empty">Nessun comando registrato nel file.</p></div>';return}
+  const max=Math.max(...S.per_device.map(x=>x[1]));
+  $('#main').innerHTML=head+`<div class="gk mt">${kpi('Comandi',S.count,'')}${kpi('Durata',S.minutes+' min','dal primo all\'ultimo comando')}${kpi('Inizio',S.first.slice(11,16),S.first.slice(0,10))}${kpi('Fine',S.last.slice(11,16),S.last.slice(0,10))}</div>
+  <div class="g2 mt" style="align-items:start"><div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0">Cronologia</h2><span class="sp"></span><select id="ld"><option value="">Tutti i dispositivi</option>${S.per_device.map(([d])=>`<option>${esc(d)}</option>`).join('')}</select><input class="plain" type="search" id="lq" placeholder="Cerca comando…"></div><div id="ll" style="max-height:620px;overflow:auto"></div></div>
+  <div class="card"><h2>Comandi per dispositivo</h2><table><tbody>${S.per_device.map(([d,n])=>`<tr style="cursor:pointer" onclick="$('#ld').value='${esc(d).replace(/'/g,"\\'")}';$('#ld').onchange()"><td style="width:38%">${esc(d)}</td><td><div class="row" style="gap:8px;flex-wrap:nowrap"><div style="flex:1;height:8px;border-radius:4px;background:var(--surface-3)"><div style="width:${n/max*100}%;height:100%;border-radius:4px;background:var(--accent)"></div></div><span class="num" style="min-width:30px;text-align:right">${n}</span></div></td></tr>`).join('')}</tbody></table></div></div>`;
+  const draw=()=>{const dv=$('#ld').value,q=$('#lq').value.toLowerCase();const rows=L.filter(l=>(!dv||l.dev===dv)&&(!q||l.c.toLowerCase().includes(q)));
+    $('#ll').innerHTML=`<table><thead><tr><th>Ora</th><th>Dispositivo</th><th>Comando</th></tr></thead><tbody>${rows.map(l=>`<tr><td class="muted mono" style="white-space:nowrap;font-size:12px">${esc(l.t.slice(11,19))}</td><td style="white-space:nowrap">${esc(l.dev)}</td><td><code><span class="muted">${esc(l.p)}</span> ${esc(l.c)}</code></td></tr>`).join('')}</tbody></table>${rows.length?'':'<p class="empty">Nessun comando.</p>'}`};
+  $('#ld').onchange=draw;$('#lq').oninput=draw;draw();
+}
+function renderCfg(){
+  const devs=D.exercises.flatMap((e,i)=>e.devices.filter(d=>d.config.length).map(d=>[e,d]));
+  $('#main').innerHTML=`<div class="crumb">Strumenti</div><h1>Configurazioni</h1><p class="lead">Running-config, interfacce, VLAN e routing di ogni router e switch.</p>
+   <div class="row mt"><select id="cd">${devs.map(([e,d],i)=>`<option value="${i}">${esc(e.name)} · ${esc(d.name)}</option>`).join('')}</select></div><div id="cc" class="card mt"></div>`;
+  const draw=()=>{const[e,d]=devs[+$('#cd').value];$('#cc').innerHTML=devPanel(d,e)};$('#cd').onchange=draw;if(devs.length)draw();
+}
+function pageGloss(){return `<div class="crumb">Strumenti</div><h1>Glossario</h1><p class="lead">I termini usati nel report, spiegati in breve.</p><div class="card mt"><table><tbody>${Object.entries({...GLOSS,
+ 'Access (porta)':'Porta di switch che appartiene ad una sola VLAN; i frame viaggiano senza tag.','Native VLAN':'VLAN i cui frame attraversano il trunk senza tag; deve coincidere ai due capi.',
+ 'DTP / dynamic auto':'Negoziazione automatica del trunk. Due porte in "dynamic auto" restano access: almeno un lato deve essere "trunk" o "desirable".',
+ 'Dominio di broadcast':'Insieme di dispositivi raggiunti da un broadcast: coincide con una VLAN. Un router separa i domini.',
+ 'ARP':'Protocollo con cui un host scopre il MAC di un indirizzo IP nella propria rete; se nessuno risponde il pacchetto non parte.',
+ 'Default gateway':'Indirizzo del router a cui l\'host invia i pacchetti destinati a reti diverse dalla propria.',
+ 'Startup-config':'Configurazione salvata nella NVRAM, caricata all\'accensione. Si aggiorna con "copy running-config startup-config".'}).sort((a,b)=>a[0].localeCompare(b[0],'it')).map(([k,v])=>`<tr><td style="width:28%"><b>${esc(k)}</b></td><td class="ink2">${esc(v)}</td></tr>`).join('')}</tbody></table></div>`}
+
+// ======================================================= ricerca
+const IDX=[];
+D.exercises.forEach((e,i)=>{
+  e.devices.forEach(d=>{const ips=d.ifaces.map(x=>x.ip).filter(Boolean);IDX.push({t:'Dispositivo',l:d.name,s:`${e.name} · ${KIND[d.kind]||d.kind} ${d.model}${ips.length?' · '+ips.join(', '):''}`,k:(d.name+' '+d.hostname+' '+d.model+' '+ips.join(' ')).toLowerCase(),h:`ex/${i}/dispositivi/${encodeURIComponent(d.name)}`})});
+  e.subnets.forEach(s=>IDX.push({t:'Rete',l:s.net,s:`${e.name} · ${s.members.length} dispositivi`,k:(s.net+' '+s.members.map(m=>m.ip).join(' ')).toLowerCase(),h:`ex/${i}/indirizzi`}));
+  Object.entries(e.vlanNames).forEach(([v,n])=>{if(+v>1)IDX.push({t:'VLAN',l:`VLAN ${v} ${n}`,s:e.name,k:(`vlan ${v} ${n}`).toLowerCase(),h:`ex/${i}/indirizzi`})});
+  e.findings.forEach(f=>IDX.push({t:SEV[f.sev][0],l:f.title,s:`${e.name} · ${f.cat}`,k:(f.title+' '+f.cat+' '+f.devices.join(' ')).toLowerCase(),h:`ex/${i}/problemi/${encodeURIComponent(f.title.slice(0,40))}`}));
+  IDX.push({t:'Esercizio',l:e.name,s:e.topics.join(', '),k:(e.name+' '+e.topics.join(' ')).toLowerCase(),h:`ex/${i}`});
+});
+let HL=0;
+function doSearch(){const q=$('#q').value.trim().toLowerCase();const r=$('#res');if(!q){r.classList.remove('on');return}
+  const words=q.split(/\s+/);const hits=IDX.filter(x=>words.every(w=>x.k.includes(w))).slice(0,14);HL=0;
+  r.innerHTML=hits.length?hits.map((x,n)=>`<a href="#${x.h}" class="${n?'':'hl'}" onclick="$('#res').classList.remove('on')"><span class="t">${esc(x.t)}</span>${esc(x.l)}<small>${esc(x.s)}</small></a>`).join(''):'<div class="empty" style="padding:10px">Nessun risultato</div>';r.classList.add('on')}
+$('#q').addEventListener('input',doSearch);$('#q').addEventListener('focus',doSearch);
+$('#q').addEventListener('keydown',ev=>{const as=$$('#res a');if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();HL=(HL+(ev.key==='ArrowDown'?1:-1)+as.length)%Math.max(1,as.length);as.forEach((a,n)=>a.classList.toggle('hl',n===HL))}else if(ev.key==='Enter'&&as[HL]){location.hash=as[HL].getAttribute('href');$('#res').classList.remove('on');$('#q').blur()}else if(ev.key==='Escape'){$('#res').classList.remove('on');$('#q').blur()}});
+document.addEventListener('click',ev=>{if(!ev.target.closest('.search'))$('#res').classList.remove('on')});
+document.addEventListener('keydown',ev=>{if(ev.key==='/'&&!/input|select|textarea/i.test(document.activeElement.tagName)){ev.preventDefault();$('#q').focus()}});
+function afterRender(){const f=$('#flash');if(f)setTimeout(()=>f.scrollIntoView({behavior:'smooth',block:'center'}),60)}
+route();
+</script>
+</body>
+</html>

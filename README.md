@@ -50,10 +50,18 @@ Test: `python -m unittest discover -s tests -v`.
      ACL non applicate, NAT incompleto, pool DHCP, configurazione non salvata, hostname e sicurezza;
    * raggruppa i test falliti per **causa radice** (un errore = una voce, non venti);
    * punteggio = 65% connettività + 35% qualità (critico −20, errore −10, avviso −3), voto in decimi.
-5. **Report** (`report.py`): file HTML unico, offline, tema chiaro/scuro, stampabile. Panoramica, schede per
-   esercizio (topologia SVG con percorso del pacchetto evidenziato, matrice cliccabile, ispettore hop‑by‑hop,
-   errori con spiegazione didattica e comandi copiabili, piano di indirizzamento, interfacce, VLAN, tabelle di
-   routing calcolate, running-config), test dello studente, cronologia dei comandi, configurazioni.
+5. **Report** (`report.py` + `report_template.html`): un unico file HTML offline, tema chiaro/scuro, stampabile,
+   organizzato per rispondere a tre domande — *com'è andata, cosa non va, come si corregge*:
+   * **Panoramica**: voto, giudizio in una frase, problemi da correggere in ordine di gravità, schede degli esercizi
+     con anteprima della topologia e una **mappa per argomento** (esercizi × aree: cablaggio, VLAN, IP, routing,
+     sicurezza, salvataggio);
+   * **ogni esercizio** è diviso in schede: *Riepilogo* (topologia colorata per VLAN, cosa funziona / cosa no,
+     prima cosa da fare, valutazione per area), *Problemi* (filtrabili per gravità e area, con spiegazione e comandi),
+     *Connettività* (matrice cliccabile + ispettore che segue il pacchetto hop per hop e lo evidenzia sulla topologia),
+     *Dispositivi* (interfacce, VLAN, routing calcolato, configurazione), *Indirizzi IP* (raggruppati per rete),
+     *Comandi correttivi* (tutti i comandi per dispositivo, pronti da copiare);
+   * **ricerca globale** (tasto `/`) su dispositivi, IP, reti, VLAN e problemi; glossario dei termini;
+     test salvati dallo studente; cronologia dei comandi digitati.
 
 ## Limiti attuali
 
@@ -74,7 +82,8 @@ ptexaminer/
   model.py       modello dati + parser XML + raggruppamento esercizi
   engine.py      simulatore L2/L3, ACL, NAT, diagnosi
   analyzer.py    controlli, test, intento, punteggio
-  report.py      report HTML
+  report.py      dati del report
+  report_template.html  interfaccia del report (HTML/CSS/JS)
   cli.py gui.py  interfacce
 tests/           22 test (crittografia, scenari sintetici, file reale)
 samples/         file di esempio
