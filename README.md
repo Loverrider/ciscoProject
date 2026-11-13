@@ -8,21 +8,32 @@ Solo libreria standard Python (≥ 3.9): nessuna dipendenza, funziona su Windows
 
 ## Uso
 
-```bash
-# interfaccia grafica (scelta file/cartelle, apre il report nel browser)
+### Windows (il modo più semplice)
+
+1. Scarica il progetto (*Code › Download ZIP* su GitHub, poi estrai) oppure `git clone`.
+2. Fai **doppio clic su `avvia.bat`**: si apre la finestra per scegliere i file `.pkt` e il report si apre nel browser.
+
+Da terminale, **entra prima nella cartella del progetto** (altrimenti Python risponde
+`No module named ptexaminer`):
+
+```bat
+cd C:\percorso\ciscoProject
 python -m ptexaminer
-
-# un file: crea esercizio_report.html accanto al file
-python -m ptexaminer esercizio.pkt --open
-
-# un'intera cartella di elaborati + riepilogo della classe
-python -m ptexaminer consegne/ -o report/
-
-# salva anche l'XML decifrato e l'analisi in JSON
-python -m ptexaminer esercizio.pkt --xml --json
+python -m ptexaminer C:\consegne\esercizio.pkt --open
 ```
 
-Installazione opzionale: `pip install .` → comandi `ptexaminer` e `ptexaminer-gui`.
+Per usarlo da qualunque cartella, installalo una volta: `python -m pip install .` (dalla cartella del progetto).
+Da quel momento bastano i comandi `ptexaminer file.pkt` e `ptexaminer-gui`.
+
+### Comandi
+
+```bash
+python -m ptexaminer                               # interfaccia grafica
+python -m ptexaminer esercizio.pkt --open          # report accanto al file, aperto nel browser
+python -m ptexaminer consegne/ -o report/          # intera cartella + riepilogo della classe
+python -m ptexaminer esercizio.pkt --xml --json    # salva anche XML decifrato e analisi JSON
+```
+
 Test: `python -m unittest discover -s tests -v`.
 
 ## Cosa fa
