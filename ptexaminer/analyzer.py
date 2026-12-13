@@ -7,66 +7,12 @@ import re
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, field
 
+from .advanced import check_advanced, ipv6_tests
 from .engine import Engine, Trace, ip_in
 from .ios_config import normalize_ifname
 from .model import Network, parse_log_time
-
-SEV_ORDER = {"critico": 0, "errore": 1, "avviso": 2, "info": 3}
-SEV_PENALTY = {"critico": 20, "errore": 10, "avviso": 3, "info": 0}
-
-
-@dataclass
-class Finding:
-    severity: str
-    category: str
-    exercise: str
-    title: str
-    detail: str
-    devices: list = field(default_factory=list)
-    fix: list = field(default_factory=list)          # [(device, [cmd...])]
-    tests: list = field(default_factory=list)        # id dei test collegati
-    why: str = ""                                    # spiegazione didattica
-    from_tests: bool = False
-
-
-@dataclass
-class TestResult:
-    id: str
-    exercise: str
-    kind: str              # host-host | gateway | pdu
-    src: str
-    dst: str
-    dst_ip: str
-    expected: bool | None
-    expect_reason: str
-    trace: Trace
-
-    @property
-    def verdict(self) -> str:
-        ok = self.trace.ok
-        if self.expected is None:
-            return "ok" if ok else "info"
-        if self.expected and ok:
-            return "ok"
-        if not self.expected and not ok:
-            return "isolato"
-        if self.expected and not ok:
-            return "fail"
-        return "leak"
-
-
-@dataclass
-class HostInfo:
-    name: str
-    port: str
-    ip: str
-    mask: str
-    gateway: str
-    dhcp: bool
-    switch: str = ""
-    sw_port: str = ""
-    mode: str = ""
-    vlan: int | None = None
+from .results import SEV_ORDER, SEV_PENALTY, F, Finding, HostInfo, TestResult  # noqa: F401 (riesportati)
+from .services import ServiceReport, apply_leases, check_services, simulate_leases
 
 
 @dataclass
@@ -82,6 +28,7 @@ class ExerciseResult:
     grade: float = 0.0
     summary: str = ""
     topics: list = field(default_factory=list)
+    services: ServiceReport | None = None
 
 
 @dataclass
@@ -96,13 +43,10 @@ class Analysis:
     score: float
     grade: float
     log_stats: dict
+    leases: list = field(default_factory=list)
 
 
 # ====================================================================== helpers
-def F(sev, cat, ex, title, detail, devices=(), fix=(), why="", tests=(), from_tests=False):
-    return Finding(sev, cat, ex, title, detail, list(devices), list(fix), list(tests), why, from_tests)
-
-
 WHY = {
     "novlan": "Uno switch inoltra il traffico di una VLAN solo se la VLAN esiste nel suo database locale. "
               "Su un trunk, i frame taggati con una VLAN sconosciuta vengono scartati, anche se lo switch e' "
@@ -140,6 +84,10 @@ def norm_cfg(lines):
 # ====================================================================== analisi
 def analyze(net: Network, file: str = "") -> Analysis:
     eng = Engine(net)
+    # i client DHCP ancora senza indirizzo ricevono quello che otterrebbero con la configurazione attuale
+    leases = simulate_leases(net, eng)
+    if apply_leases(net, leases):
+        eng = Engine(net)
     exercises = []
     all_findings = []
     for ex in net.exercises:
@@ -157,7 +105,7 @@ def analyze(net: Network, file: str = "") -> Analysis:
     score = round(sum(e.score for e in exercises) / len(exercises), 1) if exercises else 0.0
     grade = _grade(score)
     return Analysis(file, net.version, net, eng, exercises, all_findings, pdu_tests, score, grade,
-                    _log_stats(net))
+                    _log_stats(net), leases)
 
 
 def _grade(score: float) -> float:
@@ -176,7 +124,8 @@ def _hosts(net, eng, ex):
                 continue
             if l is None:
                 continue
-            h = HostInfo(dn, hp.name, hp.ip, hp.mask, hp.gateway, hp.dhcp)
+            ok_ip = hp.ip if (hp.ip and not hp.apipa and hp.ip != "0.0.0.0") else ""
+            h = HostInfo(dn, hp.name, ok_ip, hp.mask if ok_ip else "", hp.gateway, hp.dhcp, lease=hp.lease_from is not None)
             att = eng.host_attachment(dn, hp.name)
             if att:
                 h.switch, h.sw_port, h.mode, h.vlan = att
@@ -341,8 +290,7 @@ def _analyze_exercise(net: Network, eng: Engine, ex) -> ExerciseResult:
     for h in hosts:
         if not h.ip:
             if h.dhcp:
-                findings.append(F("errore", "DHCP", E, f"{h.name}: DHCP attivo ma nessun indirizzo ottenuto",
-                                  "L'host e' in DHCP ma non ha ricevuto un indirizzo: server/pool assente o non raggiungibile.", [h.name]))
+                continue   # la causa viene spiegata dalla simulazione DHCP (servizi)
             else:
                 findings.append(F("errore", "Indirizzamento IP", E, f"{h.name}: nessun indirizzo IP", "L'host non ha un indirizzo IP configurato.",
                                   [h.name], [(h.name, ["Desktop > IP Configuration: impostare IP, subnet mask e gateway"])]))
@@ -413,10 +361,10 @@ def _analyze_exercise(net: Network, eng: Engine, ex) -> ExerciseResult:
             continue
         nets = []
         for x in eng.l3_of(d.name):
-            if x.network is None:
+            if x.network is None or x.ll or x.kind == "vip":
                 continue
             for (oname, onet) in nets:
-                if x.network.overlaps(onet):
+                if oname != x.name and onet.version == x.network.version and x.network.overlaps(onet):
                     findings.append(F("errore", "Indirizzamento IP", E, f"{d.name}: subnet sovrapposte su {oname} e {x.name}",
                                       f"{onet} e {x.network} si sovrappongono: IOS rifiuta o rende ambiguo l'instradamento.", [d.name]))
             nets.append((x.name, x.network))
@@ -434,6 +382,8 @@ def _analyze_exercise(net: Network, eng: Engine, ex) -> ExerciseResult:
                 findings.append(F("errore", "Routing statico", E, f"{d.name}: rotta statica non valida verso {r.prefix}",
                                   r.note, [d.name], [], "Il next-hop di una rotta statica deve appartenere ad una rete direttamente connessa e attiva."))
         for rp in d.config.routing:
+            if getattr(rp, "v6", False):
+                continue   # OSPFv3/RIPng/EIGRPv6 si attivano sulle interfacce
             matched = [x for x in eng.l3_of(d.name) if eng._participates(rp, x)[0]]
             if not rp.networks:
                 findings.append(F("avviso", "Routing dinamico", E, f"{d.name}: router {rp.protocol} {rp.pid} senza comandi network", "", [d.name]))
@@ -457,21 +407,13 @@ def _analyze_exercise(net: Network, eng: Engine, ex) -> ExerciseResult:
             outs = [i for i in d.config.interfaces.values() if i.nat == "outside"]
             if not ins or not outs:
                 findings.append(F("errore", "NAT", E, f"{d.name}: NAT configurato ma mancano 'ip nat inside/outside' sulle interfacce", "", [d.name]))
-        for pool in d.config.dhcp_pools:
-            if not pool.network:
-                findings.append(F("avviso", "DHCP", E, f"{d.name}: pool DHCP {pool.name} senza 'network'", "", [d.name]))
-                continue
-            pnet = ipaddress.IPv4Network(f"{pool.network}/{pool.mask}", strict=False)
-            if not any(x.network == pnet for x in eng.l3_of(d.name)) and not any(
-                    h in [x.ip for x in eng.l3.values()] for ifc in [] for h in ifc.helper):
-                findings.append(F("info", "DHCP", E, f"{d.name}: pool {pool.name} ({pnet}) non corrisponde a nessuna interfaccia locale",
-                                  "Serve un relay (ip helper-address) sul router della rete dei client.", [d.name]))
-            if not pool.default_router:
-                findings.append(F("avviso", "DHCP", E, f"{d.name}: pool {pool.name} senza default-router",
-                                  "I client riceveranno IP ma nessun gateway.", [d.name], [(d.name, [f"ip dhcp pool {pool.name}", " default-router <IP gateway>"])]))
     for pi in eng.proto_issues:
         if pi["a"] in ex.devices:
-            findings.append(F("errore", "Routing dinamico", E, f"{pi['proto'].upper()}: adiacenza non formata tra {pi['a']} e {pi['b']}", pi["msg"], [pi["a"], pi["b"]]))
+            cat = "IPv6" if pi["proto"] in ("ospfv3", "eigrp6", "ripng") else "Routing dinamico"
+            if pi.get("kind") == "process":
+                findings.append(F("errore", cat, E, pi["msg"], "Il processo di routing non e' attivo: nessuna rotta viene scambiata.", [pi["a"]]))
+            else:
+                findings.append(F("errore", cat, E, f"{pi['proto'].upper()}: adiacenza non formata tra {pi['a']} e {pi['b']}", pi["msg"], [pi["a"], pi["b"]]))
 
     # --------------------------------------------------------- configurazione salvata / buone pratiche
     default_host, no_sec = [], []
@@ -522,6 +464,12 @@ def _analyze_exercise(net: Network, eng: Engine, ex) -> ExerciseResult:
             tests.append(TestResult(f"{_slug(E)}-t{tid}", E, "gateway", h.name, gdev, h.gateway, True, "ping verso il proprio gateway", t))
             tid += 1
 
+    tests.extend(ipv6_tests(net, eng, ex, _slug(E)))
+    svc = check_services(net, eng, ex, _slug(E))
+    tests.extend(svc.tests)
+    findings.extend(svc.findings)
+    findings.extend(check_advanced(net, eng, ex, hosts))
+
     # findings dai test falliti (raggruppati per causa radice)
     groups = defaultdict(list)
     for t in tests:
@@ -532,13 +480,14 @@ def _analyze_exercise(net: Network, eng: Engine, ex) -> ExerciseResult:
         t0 = ts[0].trace
         sev = "critico" if len(ts) >= 4 else "errore"
         cat = {"l1": "Connettivita' (fisico)", "l2": "Connettivita' (VLAN/L2)", "l3": "Connettivita' (routing)",
-               "acl": "Connettivita' (ACL)", "host": "Connettivita' (host)", "nat": "NAT"}.get(t0.category, "Connettivita'")
+               "acl": "Connettivita' (ACL)", "host": "Connettivita' (host)", "nat": "NAT", "dhcp": "DHCP",
+               "service": "Servizi di rete"}.get(t0.category, "Connettivita'")
         cause = t0.reason.split(": ", 1)[-1] if t0.reason.startswith("ARP") else t0.reason
         pairs_txt = ", ".join(f"{t.src}→{t.dst}" for t in ts[:8]) + (f" (+{len(ts) - 8})" if len(ts) > 8 else "")
         findings.append(F(sev, cat, E, cause[0].upper() + cause[1:],
                           f"{len(ts)} test attesi falliscono per questa causa: {pairs_txt}.",
                           sorted({t0.failed_at} | ({key[1]} if len(key) > 1 and isinstance(key[1], str) and key[1] in net.devices else set())),
-                          t0.fix, WHY.get(key[0], ""), [t.id for t in ts], True))
+                          t0.fix, WHY.get(key[0], "") or _why_test(t0), [t.id for t in ts], True))
     leaks = [t for t in tests if t.verdict == "leak"]
     if leaks:
         findings.append(F("avviso", "Connettivita' (VLAN/L2)", E, "Comunicazione tra VLAN diverse non attesa",
@@ -556,10 +505,21 @@ def _analyze_exercise(net: Network, eng: Engine, ex) -> ExerciseResult:
     pen = sum(SEV_PENALTY[f.severity] for f in findings if not f.from_tests)
     quality = max(0.0, 100.0 - pen)
     score = round(0.65 * conn * 100 + 0.35 * quality, 1)
-    er = ExerciseResult(E, ex.devices, hosts, tests, findings, score, round(conn * 100, 1), quality, _grade(score))
+    er = ExerciseResult(E, ex.devices, hosts, tests, findings, score, round(conn * 100, 1), quality, _grade(score),
+                        services=svc)
     er.topics = _topics(devs, eng)
     er.summary = _summary(er)
     return er
+
+
+def _why_test(t: Trace) -> str:
+    from .services import WHY as SW
+    if t.category == "dhcp":
+        return SW["dhcp"]
+    if t.category == "service":
+        p = (t.proto or "").split()[0].lower()
+        return SW.get({"radius": "aaa", "tacacs+": "aaa", "smtp": "mail", "pop3": "mail", "ssh": "ssh", "telnet": "ssh"}.get(p, p), SW["service"])
+    return ""
 
 
 def _slug(s):
@@ -617,6 +577,44 @@ def _topics(devs, eng):
                 t.append("DHCP")
     if any(x.kind == "svi" for d in devs for x in eng.l3_of(d.name)):
         t.append("SVI")
+    names = {d.name for d in devs}
+
+    def add(x):
+        if x not in t:
+            t.append(x)
+    if any(b["a"] in names for b in eng.bundles):
+        add("EtherChannel")
+    if any(c["redundant"] and set(c["switches"]) & names for comps in eng.stp.values() for c in comps):
+        add("Spanning Tree")
+    if any(set(m["dev"] for m in g["members"]) & names for g in eng.hsrp_groups):
+        add("HSRP")
+    if any(x.ver == 6 and not x.ll for d in devs for x in eng.l3_of(d.name)):
+        add("IPv6")
+    for d in devs:
+        c = d.config
+        if c is not None:
+            if c.vtp_mode in ("client", "transparent") or (d.vtp and d.vtp.get("domain")):
+                add("VTP")
+            if any(i.port_security for i in c.interfaces.values()):
+                add("Port-security")
+            if any(i.helper for i in c.interfaces.values()):
+                add("DHCP relay")
+            vty = c.line("vty")
+            if c.ssh_version or (vty and vty.transport and "ssh" in vty.transport):
+                add("SSH")
+            if c.aaa or c.aaa_servers:
+                add("AAA")
+            if c.ntp_servers or c.log_hosts:
+                add("NTP/Syslog")
+            if any(r.proto for r in c.nat_rules):
+                add("Port forwarding")
+        sv = d.services
+        if c is None and sv is not None:
+            for name, on in (("DHCP", sv.dhcp_enabled), ("DNS", sv.dns), ("Email", sv.smtp or sv.pop3), ("AAA", sv.aaa)):
+                if on:
+                    add(name if name != "DHCP" else "DHCP")
+    if any(d.email_client for d in devs):
+        add("Email")
     return t or ["LAN commutata"]
 
 

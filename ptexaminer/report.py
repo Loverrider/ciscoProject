@@ -44,7 +44,8 @@ def _hop(h):
 
 def _test(t):
     tr = t.trace
-    return {"id": t.id, "kind": t.kind, "src": t.src, "dst": t.dst, "ip": t.dst_ip, "exp": t.expected,
+    return {"id": t.id, "kind": t.kind, "svc": getattr(t, "service", ""), "proto": tr.proto,
+            "src": t.src, "dst": t.dst, "ip": t.dst_ip, "exp": t.expected,
             "why": t.expect_reason, "verdict": t.verdict, "ok": tr.ok, "reason": tr.reason, "cat": tr.category,
             "failed_at": tr.failed_at, "src_ip": tr.src_ip,
             "root": [k for k in (tr.root_key or ())[1:] if isinstance(k, str) and "|" not in k][:1]
@@ -73,7 +74,9 @@ def _device(a: Analysis, name: str):
             nb = l.other(d.name) if l else None
             up, why = eng.port_up(d.name, hp.name) if l else (False, "non collegata")
             j["ifaces"].append({"name": hp.name, "ip": hp.ip, "mask": hp.mask, "gw": hp.gateway, "dhcp": hp.dhcp,
-                                "mac": hp.mac, "up": up, "why": why, "nb": f"{nb[0]} {short_if(nb[1])}" if nb else ""})
+                                "mac": hp.mac, "up": up, "why": why, "nb": f"{nb[0]} {short_if(nb[1])}" if nb else "",
+                                "lease": hp.lease_from is not None, "dns": hp.dns,
+                                "v6": [f"{a}/{p}" for a, p in hp.ipv6], "gw6": hp.ipv6_gw})
             if hp.ip and l:
                 j["label"] = hp.ip
         return j
@@ -84,6 +87,10 @@ def _device(a: Analysis, name: str):
             e = {"name": ifc.name, "short": short_if(ifc.name), "ip": ifc.ip or "", "mask": ifc.mask or "",
                  "shut": ifc.shutdown, "nb": f"{nb[0]} {short_if(nb[1])}" if nb else "", "desc": ifc.description}
             x = eng.l3.get(f"{d.name}|{ifc.name}")
+            v6 = [y for y in eng.l3_of(d.name) if y.name == ifc.name and y.ver == 6]
+            if v6:
+                e["v6"] = [f"{y.ip}/{y.mask}" + (" (link-local)" if y.ll else "") for y in v6]
+                x = x or v6[0]
             if x is not None:
                 e["up"], e["why"] = x.up, x.down_reason
             elif l is not None:
@@ -126,7 +133,44 @@ def _device(a: Analysis, name: str):
             rp.append({"proto": p.protocol, "pid": p.pid, "lines": p.lines})
     j["rprocs"] = rp
     j["adj"] = [x for x in eng.adjacencies if x["a"] == d.name or x["b"] == d.name]
+    j["adv"] = _advanced(a, d)
     return j
+
+
+def _advanced(a: Analysis, d) -> list:
+    """Righe informative su HSRP, STP, EtherChannel e porte err-disabled del dispositivo."""
+    eng = a.engine
+    out = []
+    for g in eng.hsrp_groups:
+        for m in g["members"]:
+            if m["dev"] == d.name:
+                role = "attivo" if g["active"] == d.name else "standby" if g["standby"] == d.name else "in ascolto"
+                out.append({"k": "HSRP", "v": f"gruppo {g['group']} su {short_if(m['if'])}: VIP {g['vip'] or '-'}, "
+                                              f"priorita' {m['priority']}{', preempt' if m['preempt'] else ''} → {role}"})
+    for b in eng.bundles:
+        if d.name in (b["a"], b["b"]):
+            mine = b["ports_a"] if b["a"] == d.name else b["ports_b"]
+            po = b["po_a"] if b["a"] == d.name else b["po_b"]
+            other = b["b"] if b["a"] == d.name else b["a"]
+            mode = b["mode_a"] if b["a"] == d.name else b["mode_b"]
+            st = "formato" if b["formed"] else "NON formato: " + "; ".join(b["issues"])
+            out.append({"k": "EtherChannel", "v": f"{po} ({mode}) verso {other}, porte {', '.join(short_if(p) for p in mine)}: {st}"})
+    for v, comps in sorted(eng.stp.items()):
+        for c in comps:
+            if d.name not in c["switches"] or not c["redundant"]:
+                continue
+            if c["root"] == d.name:
+                role = "root bridge"
+            else:
+                role = f"root port {short_if(c['root_ports'].get(d.name, '-'))}, costo {c['cost'].get(d.name, '-')}"
+            blk = [short_if(p) for dn, p in c["blocked"] if dn == d.name]
+            out.append({"k": f"STP VLAN {v}", "v": role + (f"; porte bloccate: {', '.join(blk)}" if blk else "")})
+    for (dn, p), info in eng.errdisabled.items():
+        if dn == d.name:
+            out.append({"k": "err-disabled", "v": f"{short_if(p)}: {info['cause']} ({info['detail']})"})
+    if d.vtp and d.kind in ("switch", "l3switch"):
+        out.append({"k": "VTP", "v": f"modo {d.vtp.get('mode', '-')}, dominio '{d.vtp.get('domain') or '-'}'"})
+    return out
 
 
 def _link(a: Analysis, l):
@@ -151,10 +195,13 @@ def _link(a: Analysis, l):
 # aree di valutazione: categoria finding -> area
 AREAS = [
     ("cablaggio", "Cablaggio e interfacce", ("Cablaggio", "Interfacce", "Dispositivi", "Connettivita' (fisico)")),
-    ("vlan", "VLAN e trunk", ("VLAN", "VLAN / Trunk", "Spanning Tree", "Connettivita' (VLAN/L2)")),
-    ("ip", "Indirizzamento IP", ("Indirizzamento IP", "Connettivita' (host)", "DHCP")),
-    ("routing", "Routing", ("Routing statico", "Routing dinamico", "Inter-VLAN routing", "Connettivita' (routing)")),
-    ("sicurezza", "ACL, NAT e sicurezza", ("ACL", "NAT", "Connettivita' (ACL)", "Sicurezza")),
+    ("vlan", "VLAN, trunk e switching", ("VLAN", "VLAN / Trunk", "Spanning Tree", "Connettivita' (VLAN/L2)",
+                                         "EtherChannel", "VTP")),
+    ("ip", "Indirizzamento IP e IPv6", ("Indirizzamento IP", "Connettivita' (host)", "IPv6")),
+    ("routing", "Routing e ridondanza", ("Routing statico", "Routing dinamico", "Inter-VLAN routing",
+                                         "Connettivita' (routing)", "HSRP")),
+    ("servizi", "Servizi di rete", ("DHCP", "Servizi di rete", "AAA", "Accesso remoto")),
+    ("sicurezza", "ACL, NAT e sicurezza", ("ACL", "NAT", "Connettivita' (ACL)", "Sicurezza", "Port-security")),
     ("config", "Salvataggio e buone pratiche", ("Configurazione", "Buone pratiche")),
 ]
 CAT2AREA = {c: k for k, _, cats in AREAS for c in cats}
@@ -167,7 +214,9 @@ def _areas(a: Analysis, er, ex) -> list:
         "vlan": any(len([v for v in d.vlan_db if 1 < v < 1002]) for d in devs),
         "ip": any(d.kind == "host" for d in devs),
         "routing": any(d.kind in ("router", "l3switch") for d in devs),
-        "sicurezza": any(d.config and (d.config.acls or d.config.nat_rules) for d in devs),
+        "sicurezza": any(d.config and (d.config.acls or d.config.nat_rules or
+                                       any(i.port_security for i in d.config.interfaces.values())) for d in devs),
+        "servizi": bool(er.services and (er.services.servers or er.services.dhcp)),
         "config": any(d.config for d in devs),
     }
     rank = {"critico": 3, "errore": 3, "avviso": 2, "info": 1}
@@ -192,7 +241,10 @@ def _subnets(a: Analysis, er) -> list:
     for x in a.engine.l3.values():
         if x.dev not in er.devices or x.network is None:
             continue
-        g = groups.setdefault(str(x.network), {"net": str(x.network), "mask": str(x.network.netmask),
+        if x.ll or x.kind == "vip":
+            continue
+        g = groups.setdefault(str(x.network), {"net": str(x.network), "v": x.ver,
+                                                "mask": str(x.network.netmask) if x.ver == 4 else f"/{x.network.prefixlen}",
                                                 "members": [], "vlans": set(), "gateways": set()})
         d = a.net.devices[x.dev]
         role = "host" if x.kind == "host" else "router" if d.kind in ("router", "l3switch") else "switch"
@@ -212,12 +264,20 @@ def _subnets(a: Analysis, er) -> list:
             if n in groups:
                 groups[n]["vlans"].add(h.vlan)
     out = []
-    for g in sorted(groups.values(), key=lambda g: ipaddress.IPv4Network(g["net"])):
+    for g in sorted(groups.values(), key=lambda g: (g["v"], ipaddress.ip_network(g["net"]))):
         g["vlans"] = sorted(g["vlans"])
         g["gateways"] = sorted(g["gateways"])
-        g["members"].sort(key=lambda m: ipaddress.IPv4Address(m["ip"]))
+        g["members"].sort(key=lambda m: ipaddress.ip_address(m["ip"]))
         out.append(g)
     return out
+
+
+def _services(er) -> dict:
+    sv = er.services
+    if sv is None:
+        return {"servers": [], "dhcp": [], "matrix": {"cols": [], "rows": [], "cells": []}, "mgmt": []}
+    return {"servers": sv.servers, "dhcp": sv.dhcp, "matrix": sv.matrix or {"cols": [], "rows": [], "cells": []},
+            "mgmt": sv.mgmt}
 
 
 def build_data(a: Analysis) -> dict:
@@ -230,8 +290,10 @@ def build_data(a: Analysis) -> dict:
             "devices": [_device(a, n) for n in er.devices],
             "links": [_link(a, l) for l in ex.links],
             "hosts": [{"name": h.name, "port": h.port, "ip": h.ip, "mask": h.mask, "gw": h.gateway, "dhcp": h.dhcp,
-                       "sw": h.switch, "swp": short_if(h.sw_port) if h.sw_port else "", "mode": h.mode, "vlan": h.vlan}
+                       "sw": h.switch, "swp": short_if(h.sw_port) if h.sw_port else "", "mode": h.mode, "vlan": h.vlan,
+                       "lease": getattr(h, "lease", False)}
                       for h in er.hosts],
+            "services": _services(er),
             "tests": [_test(t) for t in er.tests],
             "findings": [dict(_finding(f), area=CAT2AREA.get(f.category, "config")) for f in er.findings],
             "areas": _areas(a, er, ex),

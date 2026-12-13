@@ -280,7 +280,20 @@ const GLOSS={
  'RIP':'Protocollo di routing dinamico distance-vector (massimo 15 salti).','EIGRP':'Protocollo di routing dinamico Cisco; i router devono avere lo stesso numero di AS.',
  'ACL':'Liste di controllo accessi: filtrano i pacchetti riga per riga, con un "deny" implicito finale.','NAT':'Traduzione degli indirizzi privati in pubblici sul router di confine.',
  'DHCP':'Assegnazione automatica di IP, maschera e gateway agli host.','SVI':'Interfaccia virtuale "interface Vlan X" di uno switch, con un indirizzo IP.',
- 'LAN commutata':'Rete locale composta solo da switch e host.'};
+ 'LAN commutata':'Rete locale composta solo da switch e host.',
+ 'EtherChannel':'Più collegamenti fisici uniti in un unico link logico (Port-channel) con LACP, PAgP o modo "on".',
+ 'Spanning Tree':'Protocollo che elimina i loop di livello 2: elegge un root bridge e blocca i collegamenti ridondanti.',
+ 'HSRP':'Gateway ridondante: più router condividono un IP virtuale che gli host usano come default gateway.',
+ 'IPv6':'Indirizzi a 128 bit; il router inoltra IPv6 solo con "ipv6 unicast-routing".',
+ 'VTP':'Propagazione automatica delle VLAN tra switch dello stesso dominio VTP.',
+ 'Port-security':'Limita i MAC address ammessi su una porta access; in caso di violazione la porta può andare in err-disabled.',
+ 'DHCP relay':'"ip helper-address" sul router inoltra le richieste DHCP dei client ad un server in un\'altra rete.',
+ 'SSH':'Accesso remoto cifrato alla CLI: servono hostname, ip domain-name, chiavi RSA, utente locale e "transport input ssh".',
+ 'AAA':'Autenticazione centralizzata degli accessi tramite server RADIUS o TACACS+.',
+ 'NTP/Syslog':'Sincronizzazione dell\'orologio (NTP, UDP 123) e invio dei log ad un server (Syslog, UDP 514).',
+ 'DNS':'Traduce i nomi (es. www.scuola.it) in indirizzi IP; il client interroga il server sulla porta UDP 53.',
+ 'Email':'Il client invia la posta con SMTP (TCP 25) e la scarica con POP3 (TCP 110).',
+ 'Port forwarding':'NAT statico su porta TCP/UDP: rende raggiungibile dall\'esterno un servizio interno.'};
 const term=t=>GLOSS[t]?`<span class="chip term tip" tabindex="0" data-tip="${esc(GLOSS[t])}">${esc(t)}</span>`:`<span class="chip">${esc(t)}</span>`;
 const sevBadge=s=>`<span class="badge b-${s}">${ic(SEV[s][1],12)}${SEV[s][0]}</span>`;
 const stBadge=s=>`<span class="badge b-${s}">${ic(ST[s][1],12)}${ST[s][0]}</span>`;
@@ -368,18 +381,19 @@ function exCard(e,i){
 }
 
 // ======================================================= esercizio
-const SUBS=[['riepilogo','Riepilogo'],['problemi','Problemi'],['connettivita','Connettività'],['dispositivi','Dispositivi'],['indirizzi','Indirizzi IP'],['correzioni','Comandi correttivi']];
+const SUBS=[['riepilogo','Riepilogo'],['problemi','Problemi'],['connettivita','Connettività'],['servizi','Servizi'],['dispositivi','Dispositivi'],['indirizzi','Indirizzi IP'],['correzioni','Comandi correttivi']];
+const isSvc=t=>t.kind==='service'||t.kind==='dhcp';
 function renderEx(){
   const e=D.exercises[R.ex],i=R.ex;
   const nErr=e.findings.filter(f=>f.sev==='critico'||f.sev==='errore').length;
-  const counts={problemi:`<span class="n ${nErr?'bad':''}">${e.findings.length}</span>`,connettivita:`<span class="n">${e.tests.length}</span>`,dispositivi:`<span class="n">${e.devices.length}</span>`,correzioni:fixPlan(e).length?`<span class="n ${nErr?'bad':''}">${fixPlan(e).length}</span>`:''};
+  const counts={problemi:`<span class="n ${nErr?'bad':''}">${e.findings.length}</span>`,connettivita:`<span class="n">${e.tests.filter(t=>!isSvc(t)).length}</span>`,servizi:(()=>{const st=e.tests.filter(isSvc),bad=st.filter(t=>t.verdict==='fail').length;return st.length||e.services.servers.length?`<span class="n ${bad?'bad':''}">${st.length}</span>`:''})(),dispositivi:`<span class="n">${e.devices.length}</span>`,correzioni:fixPlan(e).length?`<span class="n ${nErr?'bad':''}">${fixPlan(e).length}</span>`:''};
   $('#main').innerHTML=`<div class="crumb"><a href="#overview">Panoramica</a> / ${esc(e.name)}</div>
    <div class="hero">${ring(e.grade,e.score,104)}<div class="txt"><h1>${esc(e.name)}</h1><p class="verdict" style="margin:4px 0 8px">${esc(verdictText(e))}</p>
    <div class="row" style="gap:6px">${e.topics.map(term).join('')}<span class="muted" style="font-size:12.5px">· ${e.devices.length} dispositivi · connettività ${e.conn.toFixed(0)}% · qualità ${e.quality.toFixed(0)}/100</span></div></div></div>
    <div class="tabs" role="tablist">${SUBS.map(([k,l])=>`<button class="${R.sub===k?'on':''}" onclick="nav('ex',${i},'${k}')">${l}${counts[k]||''}</button>`).join('')}</div>
    <div id="sub"></div>`;
   if(R.sub==='problemi')PF=(R.arg||'').startsWith('area:')?{sev:null,area:R.arg.slice(5)}:{sev:null,area:null};
-  const S={riepilogo:subSummary,problemi:subProblems,connettivita:subConn,dispositivi:subDevices,indirizzi:subIp,correzioni:subFix}[R.sub]||subSummary;
+  const S={riepilogo:subSummary,problemi:subProblems,connettivita:subConn,servizi:subSvc,dispositivi:subDevices,indirizzi:subIp,correzioni:subFix}[R.sub]||subSummary;
   $('#sub').innerHTML=S(e,i);
   if(R.sub==='connettivita'&&R.arg)showTest(R.arg,true);
   if(R.sub==='dispositivi'&&R.arg)showDevice(R.arg,true);
@@ -390,7 +404,7 @@ function subSummary(e,i){
   const fails=e.tests.filter(t=>t.verdict==='fail'),ok=e.tests.filter(t=>t.verdict==='ok'),iso=e.tests.filter(t=>t.verdict==='isolato'),leak=e.tests.filter(t=>t.verdict==='leak');
   const errs=e.findings.filter(f=>f.sev==='critico'||f.sev==='errore'),warns=e.findings.filter(f=>f.sev==='avviso');
   const plan=fixPlan(e);
-  const works=[];if(ok.length)works.push(`${ok.length} ping tra host che devono comunicare riescono`);if(iso.length)works.push(`${iso.length} ping tra VLAN diverse vengono correttamente bloccati`);
+  const works=[];const okp=ok.filter(t=>!isSvc(t)),oks=ok.filter(isSvc);if(okp.length)works.push(`${okp.length} test di connettività che devono riuscire riescono`);if(oks.length)works.push(`${oks.length} servizi di rete (DHCP, DNS, email, AAA...) funzionano`);if(iso.length)works.push(`${iso.length} ping tra VLAN diverse vengono correttamente bloccati`);
   const broken=errs.map(f=>f.title);if(leak.length)broken.push(`${leak.length} ping passano tra VLAN che dovrebbero essere isolate`);
   return `<div class="g2"><div class="card tcard"><div class="hd"><h2>Topologia</h2><span class="sp"></span><button class="btn sm" onclick="togglePorts(this)">Mostra porte</button></div><div class="bd" id="topo">${topoSvg(e,{})}</div><div class="ft">${topoLegend(e)}</div></div>
    <div class="stack"><div class="card"><h2>In breve</h2>
@@ -514,7 +528,7 @@ function subConn(e,i){
   const c={};e.tests.forEach(t=>c[t.verdict]=(c[t.verdict]||0)+1);
   return `<div class="g2" style="align-items:start"><div class="stack"><div class="card"><h2>Matrice di connettività</h2><p class="hint">Riga = chi invia il ping, colonna = destinazione. Clicca una cella per seguire il pacchetto.</p>${matrix(e,hosts)}
     <div class="legend mt">${Object.entries(VERD).filter(([k])=>c[k]).map(([k,[i,l,d]])=>`<span><i class="sw v-${k}">${ic(i,11)}</i>${l} <span class="muted">(${d})</span> · ${c[k]}</span>`).join('')}</div></div>
-    <div class="card"><h2>Elenco dei test</h2><div class="row" style="gap:6px;margin:6px 0 10px">${['tutti','fail','ok','isolato','leak','info'].filter(k=>k==='tutti'||c[k]).map(k=>`<button class="chip ${k==='tutti'?'on':''}" data-f="${k}" onclick="filterTests(this)">${k==='tutti'?'Tutti':VERD[k][1]+' · '+VERD[k][2]}</button>`).join('')}</div><div class="tw" id="tlist">${testTable(e.tests)}</div></div></div>
+    <div class="card"><h2>Elenco dei test</h2><div class="row" style="gap:6px;margin:6px 0 10px">${['tutti','fail','ok','isolato','leak','info'].filter(k=>k==='tutti'||c[k]).map(k=>`<button class="chip ${k==='tutti'?'on':''}" data-f="${k}" onclick="filterTests(this)">${k==='tutti'?'Tutti':VERD[k][1]+' · '+VERD[k][2]}</button>`).join('')}</div><div class="tw" id="tlist">${testTable(e.tests)}</div><p class="muted" style="font-size:12px">I test dei servizi (DHCP, DNS, email, NTP, AAA, SSH...) sono anche nella scheda <a href="#ex/${i}/servizi">Servizi</a>.</p></div></div>
    <div class="card" id="inspector" style="position:sticky;top:16px"><h2>Ispettore pacchetti</h2><p class="hint">Seleziona un test per vedere passo per passo dove va il pacchetto e perché.</p>
     <div class="callout info">${ic('chev',16)}<div>${e.tests.some(t=>t.verdict==='fail')?`<a href="#" onclick="showTest('${e.tests.find(t=>t.verdict==='fail').id}');return false">Apri il primo test fallito</a>`:'Tutti i test hanno l\'esito atteso: scegline uno dalla matrice.'}</div></div></div></div>`;
 }
@@ -528,7 +542,7 @@ function matrix(e,hosts){
 }
 function testTable(ts){
   if(!ts.length)return '<p class="empty">Nessun test.</p>';
-  return `<table><thead><tr><th>Esito</th><th>Da → A</th><th>Perché era atteso</th></tr></thead><tbody>${ts.map(t=>{const[i,l,d]=VERD[t.verdict];return `<tr style="cursor:pointer" onclick="showTest('${t.id}')"><td><span class="badge b-${t.verdict}">${ic(i,11)}${l}</span></td><td><b>${esc(t.src)}</b> → ${esc(t.dst)} <span class="muted">${esc(t.ip)}${t.kind==='gateway'?' (gateway)':''}</span>${t.ok||t.verdict==='isolato'?'':`<div class="muted" style="font-size:12px">${esc(t.reason.replace(/^ARP per [\d.]+ fallita da [^:]+: /,''))}</div>`}</td><td class="ink2" style="font-size:12.5px">${esc(t.why)}</td></tr>`}).join('')}</tbody></table>`;
+  return `<table><thead><tr><th>Esito</th><th>Da → A</th><th>Perché era atteso</th></tr></thead><tbody>${ts.map(t=>{const[i,l,d]=VERD[t.verdict];return `<tr style="cursor:pointer" onclick="showTest('${t.id}')"><td><span class="badge b-${t.verdict}">${ic(i,11)}${l}</span></td><td>${t.svc?`<span class="chip">${esc(t.svc)}</span> `:t.kind==='ipv6'?'<span class="chip">IPv6</span> ':''}<b>${esc(t.src)}</b> → ${esc(t.dst)} <span class="muted">${esc(t.ip)}${t.kind==='gateway'?' (gateway)':''}</span>${t.ok||t.verdict==='isolato'?'':`<div class="muted" style="font-size:12px">${esc(t.reason.replace(/^ARP per [\d.]+ fallita da [^:]+: /,''))}</div>`}</td><td class="ink2" style="font-size:12.5px">${esc(t.why)}</td></tr>`}).join('')}</tbody></table>`;
 }
 function findTest(id){for(const[i,e]of D.exercises.entries()){const t=e.tests.find(t=>t.id===id);if(t)return{t,i}}const p=D.pdus.find(t=>t.id===id);return p?{t:p,i:null}:null}
 function showTest(id,noNav){
@@ -543,13 +557,13 @@ function showTest(id,noNav){
   if(!t.ok&&t.root&&t.root.length&&!strip.some(s=>s.n===t.root[0]))strip.push({n:t.root[0],x:true,root:true});
   const box=$('#inspector');
   box.innerHTML=`<div class="row"><h2 style="margin:0">Ispettore pacchetti</h2><span class="sp"></span><span class="badge b-${t.verdict}">${ic(ii,12)}${l}</span></div>
-   <p class="ink2" style="margin:8px 0 4px">Ping da <b>${esc(t.src)}</b> <span class="muted">${esc(t.src_ip)}</span> a <b>${esc(t.dst)}</b> <span class="muted">${esc(t.ip)}</span></p>
+   <p class="ink2" style="margin:8px 0 4px">${esc(t.proto&&!/^ping/.test(t.proto)?t.proto:'Ping')} da <b>${esc(t.src)}</b> <span class="muted">${esc(t.src_ip)}</span> a <b>${esc(t.dst)}</b> <span class="muted">${esc(t.ip)}</span></p>
    <p class="muted" style="font-size:12.5px;margin:0 0 8px">Atteso: ${t.exp===null?'nessun esito prescritto':t.exp?'deve riuscire':'deve essere bloccato'} — ${esc(t.why)}</p>
    <div class="path">${strip.map((s,n)=>`${n?`<span class="ar">${ic('chev',12)}</span>`:''}<span class="n ${s.x?'x':s.ok?'ok':s.sw?'sw':''}">${s.x?ic('x',11):s.ok?ic('check',11):''}${esc(s.n)}${s.root?' (causa)':''}</span>`).join('')}</div>
    ${!t.ok?`<div class="callout ${t.verdict==='fail'?'bad':'info'} mt">${ic(t.verdict==='fail'?'x':'dash',16)}<div><b>${t.verdict==='fail'?'Perché fallisce':'Perché viene bloccato'}</b><div class="ink2">${esc(t.reason.replace(/^ARP per [\d.]+ fallita da [^:]+: /,''))}</div>
      ${t.fix.length&&t.verdict==='fail'?`<div class="mt"><div class="lbl">Correzione</div>${t.fix.map(x=>cmdBlock(x.dev,x.cmds)).join('')}</div>`:''}</div></div>`:''}
    <div class="mt" style="background:var(--surface-2);border-radius:10px">${topoSvg(e,{test:t})}</div>
-   <div class="mt"><div class="subtabs" id="dirtabs"><button class="on" onclick="dirTab(this,'req')">Andata (echo request)</button><button onclick="dirTab(this,'rep')">Ritorno (echo reply)</button></div>
+   <div class="mt"><div class="subtabs" id="dirtabs"><button class="on" onclick="dirTab(this,'req')">${t.proto&&!/^ping/.test(t.proto)?'Andata (richiesta)':'Andata (echo request)'}</button><button onclick="dirTab(this,'rep')">${t.proto&&!/^ping/.test(t.proto)?'Ritorno (risposta)':'Ritorno (echo reply)'}</button></div>
    <div id="dir-req">${stepsHtml(t.req)}</div><div id="dir-rep" style="display:none">${t.rep.length?stepsHtml(t.rep):`<p class="empty">${t.ok?'—':'La risposta non parte perché la richiesta non arriva a destinazione.'}</p>`}</div></div>`;
   if(!noNav&&innerWidth<980)box.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -559,6 +573,35 @@ function stepsHtml(hs){
   return '<div class="steps">'+hs.map(h=>`<div class="step ${h.action}"><b>${esc(h.dev)}</b> <span class="meta">${h.in?'entra da '+esc(h.in):''}${h.in&&h.out?' · ':''}${h.out?'esce da '+esc(h.out):''}</span>
    <div class="d">${esc(h.detail)}</div><div class="meta">${{forward:'inoltra',deliver:'consegnato',drop:'scartato'}[h.action]} · src ${esc(h.src)} → dst ${esc(h.dst)}</div>
    ${h.l2.length?`<div class="l2">${h.l2.map(s=>`<span>${esc(s.from)} ${esc(s.fp)} → ${esc(s.to)} ${esc(s.tp)}${s.vlan!=null?' · VLAN '+s.vlan:''}${s.tag!=null?' (tag)':''}</span>`).join('')}</div>`:''}</div>`).join('')+'</div>';
+}
+
+// ----------------------------------------------- servizi
+function subSvc(e,i){
+  const S=e.services,st=e.tests.filter(isSvc);
+  const okb=(ok,t)=>`<span class="badge b-${ok?'ok':'fail'}">${ic(ok?'check':'x',11)}${t||(ok?'OK':'No')}</span>`;
+  const srv=S.servers.map(s=>`<div style="border:1px solid var(--line);border-radius:10px;padding:12px 14px">
+    <div class="row"><span>${ic(icoKind(s.kind==='server'?'host':s.kind),18)}</span><b>${esc(s.name)}</b><span class="muted mono" style="font-size:12px">${esc(s.ips.join(', '))}</span></div>
+    <div class="row mt" style="gap:5px;flex-wrap:wrap">${s.services.map(x=>`<span class="chip tip" data-tip="${esc(x.detail)}" style="${x.on?'':'opacity:.45;text-decoration:line-through'}">${esc(x.name)}</span>`).join('')}</div>
+    ${s.pools.length?`<div class="lbl mt">Pool DHCP</div><table><thead><tr><th>Pool</th><th>Rete</th><th>Gateway</th><th>DNS</th></tr></thead><tbody>${s.pools.map(p=>`<tr><td>${esc(p.name)}${p.enabled===false?' <span class="muted">(off)</span>':''}</td><td class="mono">${esc(p.network||p.start||'')} <span class="muted">${esc(p.mask||'')}</span></td><td class="mono">${esc(p.router&&p.router!=='0.0.0.0'?p.router:'—')}</td><td class="mono">${esc(p.dns&&p.dns!=='0.0.0.0'?p.dns:'—')}</td></tr>`).join('')}</tbody></table>`:''}
+    ${s.dns.length?`<div class="lbl mt">Record DNS</div><table><tbody>${s.dns.map(r=>`<tr><td class="mono">${esc(r.name)}</td><td><span class="chip">${esc(r.type)}</span></td><td class="mono">${esc(r.addr||r.target)}</td></tr>`).join('')}</tbody></table>`:''}
+    ${s.mail?`<div class="lbl mt">Email</div><div class="ink2" style="font-size:12.5px">dominio <b>${esc(s.mail.domain||'—')}</b> · utenti: ${esc(s.mail.users.join(', ')||'nessuno')}</div>`:''}
+    ${s.aaa.length?`<div class="lbl mt">Client AAA</div><div class="ink2" style="font-size:12.5px">${s.aaa.map(c=>esc(`${c.name||'client'} ${c.ip} (${c.type})`)).join('<br>')}</div>`:''}
+  </div>`).join('');
+  const dh=S.dhcp.length?`<div class="tw"><table><thead><tr><th>Host</th><th>Esito</th><th>Da chi / perché</th><th>Indirizzo offerto</th><th>Nel file</th></tr></thead><tbody>${S.dhcp.map(r=>`<tr style="cursor:pointer" onclick="showTest('${r.test}')"><td><b>${esc(r.host)}</b></td><td>${okb(r.ok)}</td><td class="ink2" style="font-size:12.5px">${esc(r.ok?r.via:r.reason)}</td>
+    <td class="mono" style="font-size:12.5px">${r.ok?`${esc(r.offer.ip)}/${esc(r.offer.mask)}<div class="muted">gw ${esc(r.offer.gw||'—')} · dns ${esc(r.offer.dns||'—')}</div>`:'—'}</td>
+    <td class="mono" style="font-size:12.5px">${esc(r.current.ip||'nessuno')}${r.simulated?'<div class="muted">APIPA/vuoto: usato l\'indirizzo simulato</div>':''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Nessun host configurato in DHCP.</p>';
+  const M=S.matrix;
+  const mx=M.cols.length&&M.rows.length?`<div class="tw"><table class="mx"><thead><tr><th></th>${M.cols.map(c=>`<th class="c"><span>${esc(c.service)} · ${esc(c.server)}</span></th>`).join('')}</tr></thead><tbody>${M.rows.map((h,r)=>`<tr><th style="text-align:right">${esc(h)}</th>${M.cols.map((c,k)=>{const x=M.cells[k][r];if(!x)return '<td><div class="cell v-self"></div></td>';return `<td><div class="cell v-${x.ok?'ok':(x.cat==='acl'?'isolato':'fail')}" title="${esc(h)} → ${esc(c.service)} ${esc(c.server)} (${esc(c.proto.toUpperCase())} ${c.port}): ${esc(x.ok?'raggiungibile':x.reason)}">${ic(x.ok?'check':x.cat==='acl'?'dash':'x',13)}</div></td>`}).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="legend mt"><span><i class="sw v-ok">${ic('check',11)}</i>raggiungibile</span><span><i class="sw v-isolato">${ic('dash',11)}</i>bloccato da ACL</span><span><i class="sw v-fail">${ic('x',11)}</i>non raggiungibile</span></div>`:'<p class="empty">Nessun servizio di server da verificare.</p>';
+  const mg=S.mgmt.length?S.mgmt.map(m=>`<div class="mt"><b>${esc(m.device)}</b> <span class="chip">${esc(m.service)}</span>${m.acl?` <span class="muted">access-class ${esc(m.acl)}</span>`:''}<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:6px">${m.cells.map(c=>`<span class="badge b-${c.ok?(c.exp===false?'leak':'ok'):(c.exp===false?'isolato':c.exp?'fail':'info')}" title="${esc(c.reason)}">${esc(c.host)}</span>`).join('')}</div></div>`).join(''):'<p class="empty">Nessun dispositivo con accesso remoto configurato.</p>';
+  return `${S.dhcp.length?`<div class="card"><h2>DHCP: simulazione per host</h2><p class="hint">DHCPDISCOVER in broadcast nella VLAN dell'host, server nello stesso segmento, pool del router o relay con ip helper-address. Clicca una riga per il percorso.</p>${dh}</div>`:''}
+   <div class="g2 ${S.dhcp.length?'mt':''}" style="align-items:start"><div class="stack">
+    <div class="card"><h2>Server e servizi attivi</h2><p class="hint">Servizi rilevati sui server (scheda Services di Packet Tracer) e configurati su router/switch. I servizi barrati sono disattivati.</p>${srv?`<div class="stack">${srv}</div>`:'<p class="empty">Nessun server o servizio configurato.</p>'}</div>
+    <div class="card"><h2>Accesso remoto (SSH / Telnet)</h2><p class="hint">Connessione simulata da ogni host verso i dispositivi gestibili; con un'access-class l'esito atteso dipende dall'ACL.</p>${mg}</div>
+   </div><div class="stack">
+    <div class="card"><h2>Matrice host × servizi</h2><p class="hint">Ogni cella simula una connessione reale (porta TCP/UDP, ACL, NAT, routing e risposta).</p>${mx}</div>
+    <div class="card"><h2>Test dei servizi</h2><div class="tw">${testTable(st)}</div></div>
+   </div></div>`;
 }
 
 // ----------------------------------------------- dispositivi
@@ -581,34 +624,35 @@ function showDevice(n,noNav){
 }
 function devPanel(d,e){
   const fs=e?e.findings.filter(f=>f.devices.includes(d.name)):[];
-  const tabs=[['if','Interfacce']];if(d.vlans&&d.vlans.length)tabs.push(['vl','VLAN']);if(d.routes&&d.routes.length&&d.kind!=='switch')tabs.push(['rt','Routing']);if(fs.length)tabs.push(['pb',`Problemi (${fs.length})`]);if(d.config.length)tabs.push(['cf','Configurazione']);
+  const tabs=[['if','Interfacce']];if(d.vlans&&d.vlans.length)tabs.push(['vl','VLAN']);if(d.routes&&d.routes.length&&d.kind!=='switch')tabs.push(['rt','Routing']);if(d.adv&&d.adv.length)tabs.push(['av','STP / HSRP / EtherChannel']);if(fs.length)tabs.push(['pb',`Problemi (${fs.length})`]);if(d.config.length)tabs.push(['cf','Configurazione']);
   const id='dp'+Math.random().toString(36).slice(2,7);
   return `<div class="row"><span class="ico" style="width:44px;height:44px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center">${ic(icoKind(d.kind),32)}</span><div><h2 style="margin:0">${esc(d.name)}</h2><div class="muted" style="font-size:12.5px">${esc(KIND[d.kind]||d.kind)} · ${esc(d.model)}${d.config.length?' · hostname '+esc(d.hostname):''}${d.saved===false?' · <span class="down">configurazione non salvata</span>':''}</div></div></div>
    <div class="subtabs mt" id="${id}">${tabs.map(([k,l],j)=>`<button class="${j?'':'on'}" onclick="devTab('${id}','${k}',this)">${l}</button>`).join('')}</div>
    <div data-p="${id}-if">${ifTable(d)}</div>
    ${d.vlans&&d.vlans.length?`<div data-p="${id}-vl" style="display:none"><table><thead><tr><th>VLAN</th><th>Nome</th><th>Porte attive</th></tr></thead><tbody>${d.vlans.map(v=>`<tr><td><span class="badge" style="background:${e?vlanColor(e,v.id)||'var(--surface-3)':'var(--surface-3)'};color:#fff">${v.id}</span></td><td>${esc(v.name)}</td><td class="ink2">${esc(v.ports.join(', '))||'—'}</td></tr>`).join('')}</tbody></table><p class="muted" style="font-size:12px">(T) = porta trunk che trasporta la VLAN</p></div>`:''}
-   ${d.routes&&d.routes.length?`<div data-p="${id}-rt" style="display:none"><p class="hint">Tabella di routing calcolata dal simulatore (come "show ip route"). C = connessa, S = statica, R = RIP, O = OSPF, D = EIGRP.</p><div class="tw"><table><thead><tr><th>Tipo</th><th>Rete</th><th>Via</th><th>Interfaccia</th><th class="num">AD/metrica</th></tr></thead><tbody>${d.routes.map(r=>`<tr><td><span class="chip">${esc(r.code)}</span></td><td class="mono">${esc(r.prefix)}</td><td class="mono">${esc(r.nh)||'<span class="muted">connessa</span>'}</td><td>${esc(r.out)}</td><td class="num">${r.code==='C'?'—':r.ad+'/'+r.metric}</td></tr>`).join('')}</tbody></table></div>${d.adj&&d.adj.length?`<div class="lbl mt">Adiacenze</div><ul class="ink2">${d.adj.map(a=>`<li>${esc(a.proto.toUpperCase())}: ${esc(a.a)} ${esc(a.ia)} ↔ ${esc(a.b)} ${esc(a.ib)}${a.area?' (area '+esc(a.area)+')':''}</li>`).join('')}</ul>`:''}</div>`:''}
+   ${d.routes&&d.routes.length?`<div data-p="${id}-rt" style="display:none"><p class="hint">Tabella di routing calcolata dal simulatore (come "show ip route" e "show ipv6 route"). C = connessa, S = statica, R = RIP/RIPng, O = OSPF/OSPFv3, D = EIGRP.</p><div class="tw"><table><thead><tr><th>Tipo</th><th>Rete</th><th>Via</th><th>Interfaccia</th><th class="num">AD/metrica</th></tr></thead><tbody>${d.routes.map(r=>`<tr><td><span class="chip">${esc(r.code)}</span></td><td class="mono">${esc(r.prefix)}</td><td class="mono">${esc(r.nh)||'<span class="muted">connessa</span>'}</td><td>${esc(r.out)}</td><td class="num">${r.code==='C'?'—':r.ad+'/'+r.metric}</td></tr>`).join('')}</tbody></table></div>${d.adj&&d.adj.length?`<div class="lbl mt">Adiacenze</div><ul class="ink2">${d.adj.map(a=>`<li>${esc(a.proto.toUpperCase())}: ${esc(a.a)} ${esc(a.ia)} ↔ ${esc(a.b)} ${esc(a.ib)}${a.area?' (area '+esc(a.area)+')':''}</li>`).join('')}</ul>`:''}</div>`:''}
+   ${d.adv&&d.adv.length?`<div data-p="${id}-av" style="display:none"><table><tbody>${d.adv.map(r=>`<tr><td style="white-space:nowrap"><span class="chip">${esc(r.k)}</span></td><td class="ink2">${esc(r.v)}</td></tr>`).join('')}</tbody></table><p class="muted" style="font-size:12px">Valori calcolati dal simulatore (elezione STP per VLAN, ruolo HSRP, stato degli EtherChannel).</p></div>`:''}
    ${fs.length?`<div data-p="${id}-pb" style="display:none"><div class="fl">${fs.map(f=>findingHtml(f,false)).join('')}</div></div>`:''}
    ${d.config.length?`<div data-p="${id}-cf" style="display:none">${cfgHtml(d.config)}</div>`:''}`;
 }
 function devTab(id,k,b){$$('#'+id+' button').forEach(x=>x.classList.toggle('on',x===b));$$(`[data-p^="${id}-"]`).forEach(p=>p.style.display=p.dataset.p===id+'-'+k?'':'none')}
 function ifTable(d){
-  if(d.kind==='host')return `<table><thead><tr><th>Porta</th><th>IP / maschera</th><th>Gateway</th><th>Collegata a</th><th>Stato</th></tr></thead><tbody>${d.ifaces.map(i=>`<tr><td>${esc(i.name)}</td><td class="mono">${esc(i.ip)} <span class="muted">/ ${esc(i.mask)}</span>${i.dhcp?' <span class="chip">DHCP</span>':''}</td><td class="mono">${esc(i.gw)||'<span class="muted">—</span>'}</td><td>${esc(i.nb)}</td><td>${i.up?'<span class="up">up</span>':'<span class="down">down</span> <span class="muted">'+esc(i.why)+'</span>'}</td></tr>`).join('')}</tbody></table>`;
+  if(d.kind==='host')return `<table><thead><tr><th>Porta</th><th>IP / maschera</th><th>Gateway</th><th>Collegata a</th><th>Stato</th></tr></thead><tbody>${d.ifaces.map(i=>`<tr><td>${esc(i.name)}</td><td class="mono">${esc(i.ip)} <span class="muted">/ ${esc(i.mask)}</span>${i.dhcp?` <span class="chip">${i.lease?'DHCP simulato':'DHCP'}</span>`:''}${(i.v6||[]).map(a=>`<div class="muted">${esc(a)}</div>`).join('')}</td><td class="mono">${esc(i.gw)||'<span class="muted">—</span>'}${i.gw6?`<div class="muted">${esc(i.gw6)}</div>`:''}</td><td>${esc(i.nb)}</td><td>${i.up?'<span class="up">up</span>':'<span class="down">down</span> <span class="muted">'+esc(i.why)+'</span>'}</td></tr>`).join('')}</tbody></table>`;
   const ifs=d.ifaces.filter(i=>i.nb||i.ip||i.name.includes('.')||i.name.startsWith('Vlan'));
   const rest=d.ifaces.length-ifs.length;
-  return `<div class="tw"><table><thead><tr><th>Interfaccia</th><th>Stato</th><th>IP</th><th>Modo / VLAN</th><th>Collegata a</th></tr></thead><tbody>${ifs.map(i=>`<tr><td><b>${esc(i.short)}</b></td><td>${i.up==null?'<span class="muted">—</span>':i.up?'<span class="up">up</span>':'<span class="down">down</span><div class="muted" style="font-size:11.5px">'+esc(i.why)+'</div>'}</td><td class="mono">${i.ip?esc(i.ip)+' <span class="muted">'+esc(i.mask)+'</span>':''}</td><td>${i.mode?`<span class="chip">${esc(i.mode)}</span> `:''}${esc(i.vlan||'')}${i.acl?' · ACL '+esc(i.acl):''}${i.nat?' · NAT '+esc(i.nat):''}</td><td class="ink2">${esc(i.nb)}</td></tr>`).join('')||'<tr><td colspan=5 class="empty">nessuna</td></tr>'}</tbody></table></div>${rest>0?`<p class="muted" style="font-size:12px">${rest} interfacce non collegate e senza IP nascoste.</p>`:''}`;
+  return `<div class="tw"><table><thead><tr><th>Interfaccia</th><th>Stato</th><th>IP</th><th>Modo / VLAN</th><th>Collegata a</th></tr></thead><tbody>${ifs.map(i=>`<tr><td><b>${esc(i.short)}</b></td><td>${i.up==null?'<span class="muted">—</span>':i.up?'<span class="up">up</span>':'<span class="down">down</span><div class="muted" style="font-size:11.5px">'+esc(i.why)+'</div>'}</td><td class="mono">${i.ip?esc(i.ip)+' <span class="muted">'+esc(i.mask)+'</span>':''}${(i.v6||[]).map(a=>`<div class="muted" style="font-size:11.5px">${esc(a)}</div>`).join('')}</td><td>${i.mode?`<span class="chip">${esc(i.mode)}</span> `:''}${esc(i.vlan||'')}${i.acl?' · ACL '+esc(i.acl):''}${i.nat?' · NAT '+esc(i.nat):''}</td><td class="ink2">${esc(i.nb)}</td></tr>`).join('')||'<tr><td colspan=5 class="empty">nessuna</td></tr>'}</tbody></table></div>${rest>0?`<p class="muted" style="font-size:12px">${rest} interfacce non collegate e senza IP nascoste.</p>`:''}`;
 }
-function cfgHtml(lines){return `<pre class="cfg" style="max-height:520px">${lines.map(l=>l.startsWith('!')?`<span class="c">${esc(l)}</span>`:/^(interface|router|vlan|line|ip route|hostname|access-list|ip access-list|ip dhcp|ip nat)/.test(l)?`<span class="k">${esc(l)}</span>`:esc(l)).join('\n')}</pre>`}
+function cfgHtml(lines){return `<pre class="cfg" style="max-height:520px">${lines.map(l=>l.startsWith('!')?`<span class="c">${esc(l)}</span>`:/^(interface|router|vlan|line|ip route|ipv6 route|ipv6 router|hostname|access-list|ip access-list|ipv6 access-list|ip dhcp|ip nat|spanning-tree|vtp|aaa|radius|tacacs|ntp|logging|username|crypto|ip ssh)/.test(l)?`<span class="k">${esc(l)}</span>`:esc(l)).join('\n')}</pre>`}
 
 // ----------------------------------------------- indirizzi
 function subIp(e,i){
   const subs=e.subnets;
   return `<div class="card"><h2>Reti IP</h2><p class="hint">Ogni rete con i dispositivi che la usano. In una rete corretta tutti condividono la stessa maschera e, se c'è un router, il suo indirizzo è il gateway degli host.</p>
    <div class="g3" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${subs.map(s=>`<div style="border:1px solid var(--line);border-radius:10px;padding:12px 14px"><div class="row"><b class="mono">${esc(s.net)}</b><span class="sp"></span>${s.vlans.map(v=>`<span class="badge" style="background:${vlanColor(e,v)};color:#fff">VLAN ${v}</span>`).join(' ')}</div>
-     <div class="muted" style="font-size:12px;margin:2px 0 8px">maschera ${esc(s.mask)}${s.gateways.length?' · gateway '+s.gateways.map(esc).join(', '):' · nessun router'}</div>
+     <div class="muted" style="font-size:12px;margin:2px 0 8px">${s.v===6?'prefisso':'maschera'} ${esc(s.mask)}${s.gateways.length?' · gateway '+s.gateways.map(esc).join(', '):' · nessun router'}</div>
      <table><tbody>${s.members.map(m=>`<tr><td style="padding:4px 6px">${ic(icoKind(m.role==='router'?'router':m.role==='host'?'host':'switch'),16)}</td><td style="padding:4px 6px">${esc(m.dev)} <span class="muted">${esc(m.if)}</span></td><td class="mono num" style="padding:4px 6px">${esc(m.ip)}${m.up?'':' <span class="down">down</span>'}</td></tr>`).join('')}</tbody></table></div>`).join('')}</div></div>
    <div class="card mt"><h2>Configurazione degli host</h2><div class="tw"><table><thead><tr><th>Host</th><th>IP</th><th>Maschera</th><th>Gateway</th><th>Collegato a</th><th>VLAN</th></tr></thead><tbody>
-    ${e.hosts.map(h=>`<tr><td><b>${esc(h.name)}</b></td><td class="mono">${esc(h.ip)||'<span class="down">nessuno</span>'}${h.dhcp?' <span class="chip">DHCP</span>':''}</td><td class="mono">${esc(h.mask)}</td><td class="mono">${esc(h.gw)||'<span class="muted">—</span>'}</td><td>${esc(h.sw)} <span class="muted">${esc(h.swp)}</span></td><td>${h.vlan!=null?`<span class="badge" style="background:${vlanColor(e,h.vlan)};color:#fff">${h.vlan}</span> <span class="muted">${esc(vlanName(e,h.vlan))}</span>`:'<span class="muted">—</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
+    ${e.hosts.map(h=>`<tr><td><b>${esc(h.name)}</b></td><td class="mono">${esc(h.ip)||'<span class="down">nessuno</span>'}${h.dhcp?` <span class="chip">${h.lease?'DHCP simulato':'DHCP'}</span>`:''}</td><td class="mono">${esc(h.mask)}</td><td class="mono">${esc(h.gw)||'<span class="muted">—</span>'}</td><td>${esc(h.sw)} <span class="muted">${esc(h.swp)}</span></td><td>${h.vlan!=null?`<span class="badge" style="background:${vlanColor(e,h.vlan)};color:#fff">${h.vlan}</span> <span class="muted">${esc(vlanName(e,h.vlan))}</span>`:'<span class="muted">—</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
 }
 
 // ======================================================= strumenti
